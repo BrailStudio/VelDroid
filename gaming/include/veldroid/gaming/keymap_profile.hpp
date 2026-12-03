@@ -80,7 +80,7 @@ struct KeymapProfile {
 /// an explanation instead of being silently dropped.
 [[nodiscard]] std::optional<KeymapProfile> parse_keymap(std::string_view text, std::string* error);
 
-[[nodiscard]] ValidationReport validate(const KeymapProfile& profile);
+[[nodiscard]] core::ValidationReport validate(const KeymapProfile& profile);
 
 /// Maps a normalized control position to guest pixels for a given resolution.
 [[nodiscard]] PixelPoint to_pixels(const Control& control, int width, int height);

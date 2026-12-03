@@ -269,8 +269,8 @@ std::optional<KeymapProfile> parse_keymap(std::string_view text, std::string* er
     return profile;
 }
 
-ValidationReport validate(const KeymapProfile& profile) {
-    ValidationReport report;
+core::ValidationReport validate(const KeymapProfile& profile) {
+    core::ValidationReport report;
 
     if (profile.schema_version > KeymapProfile::kSchemaVersion) {
         report.error("keymap.schema.newer", "Keymap schema is newer than this build supports.");

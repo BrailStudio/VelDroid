@@ -9,6 +9,7 @@
 | [0005](0005-keymaps-outside-guest.md) | Keymaps on host, normalized coordinates | Accepted |
 | [0006](0006-guest-api-level.md) | Guest is Android 15 / API 35, x86_64, no GMS | Accepted, provisional |
 | [0007](0007-benchmark-methodology.md) | Benchmark records are validated, context-comparable JSON | Accepted |
+| [0008](0008-guest-control-channel.md) | Guest control over virtio-serial; input not over adb | Accepted |
 
 New decisions get a numbered file. Superseded ADRs stay in place with a status
 change; they are never deleted.

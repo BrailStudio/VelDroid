@@ -32,6 +32,7 @@ stack, input system and Android guest can evolve independently.
 | `virtualization`: QEMU command planning + accelerator selection | Implemented, unit tested |
 | `graphics`: renderer catalog/selection with honest labels | Implemented, unit tested |
 | `gaming`: keymap model, import/export, validation, input state tracker | Implemented, unit tested |
+| `protocol`: guest control-channel framing and message validation | Implemented, unit tested |
 | `apps/desktop`: Qt 6 Quick shell, dark theme, five pages | Scaffolded |
 | `tools/benchmark`: validated, comparable benchmark records | Implemented, unit tested |
 | Android guest image | Documented plan, not built |
@@ -47,6 +48,7 @@ core                Hardware detection, configuration, performance advisor
 virtualization      QEMU command planning, WHPX/TCG accelerator selection
 graphics            Renderer catalog and selection (honest capability labels)
 gaming              Keymapping model, input state machine, game profiles
+protocol            Host-guest control channel framing and message schemas
 integration         File sharing, clipboard, audio, networking, USB (planned)
 android             Guest image build and guest service notes (planned)
 installer           WiX packaging (planned)
@@ -80,6 +82,7 @@ cmake --build --preset desktop
 - `docs/BUILDING.md` — prerequisites and presets
 - `docs/QEMU-BUILD.md` — draft pinned QEMU/WHPX build plan (M1)
 - `docs/BENCHMARKING.md` — benchmark schema, commands and limits
+- `docs/guest-protocol.md` — host/guest control protocol v1
 - `docs/PRD.md` — product requirements document
 - `docs/keymapping-format.md` — keymap profile schema v1
 - `docs/adr/` — architecture decision records

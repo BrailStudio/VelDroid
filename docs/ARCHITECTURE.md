@@ -41,6 +41,9 @@ claim that every component exists.
 5. **No silent system changes.** VelDroid never disables Hyper-V, VBS,
    Credential Guard or Memory Integrity, and never enables Windows features
    without the user's explicit action.
+6. **Guest control is not a command interface.** Host↔guest messages are a fixed,
+   versioned schema over virtio-serial. There is no shell, file path or arbitrary
+   RPC in the channel (ADR 0008).
 
 ## Current components
 
@@ -50,6 +53,7 @@ claim that every component exists.
 | `veldroid_virtualization` | QEMU argv planning, accelerator selection, warnings | yes |
 | `veldroid_graphics` | Renderer catalog, selection, honest labels | yes |
 | `veldroid_gaming` | Keymap schema, validation, conflicts, input state | yes |
+| `veldroid_protocol` | Guest control-channel framing, envelopes, payload validation | yes |
 | `apps/desktop` | Qt Quick shell | manual |
 
 ## Launch sequence (target)
@@ -59,7 +63,8 @@ claim that every component exists.
 3. Acquire per-instance locks and check the disk image.
 4. Build a QEMU argv vector (never a shell string).
 5. Start the service-side process with a job object so QEMU dies with VelDroid.
-6. Attach the control channel and discover guest boot state.
+6. Attach the control channel and discover guest boot state from framed
+   `hello`/`boot_state` messages, not screen scraping.
 7. Expose measured metrics; label everything unmeasured as unknown.
 8. On shutdown, ask Android to power off, then terminate QEMU after a timeout.
 9. Persist a diagnostic record on any failure.

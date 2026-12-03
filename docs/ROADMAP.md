@@ -88,4 +88,6 @@ data-loss defects.
 3. ~~Write the benchmark harness before the first boot~~ — schema v1 is in
    `tools/benchmark/` with CI tests; it still needs the real frame-time capture
    path.
-4. Add the IPC schema draft before the service exists.
+4. ~~Add the IPC schema draft before the service exists~~ — v1 guest control
+   protocol is specified in `docs/guest-protocol.md` and implemented in
+   `protocol/`; the guest agent itself is still Milestone 1/2 work.

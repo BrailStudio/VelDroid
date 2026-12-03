@@ -46,8 +46,7 @@ TEST(InputStateTracker, FocusLossReleasesEveryHeldKey) {
     tracker.key_down("W");
     tracker.key_down("A");
     tracker.key_down("SHIFT");
-    tracker.drain_actions();
-
+    (void)tracker.drain_actions();
     tracker.focus_lost();
 
     const auto actions = tracker.drain_actions();

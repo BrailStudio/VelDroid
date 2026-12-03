@@ -1,0 +1,26 @@
+#include "app_controller.hpp"
+
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickStyle>
+
+int main(int argc, char* argv[]) {
+    QGuiApplication app(argc, argv);
+    app.setApplicationName(QStringLiteral("VelDroid"));
+    app.setOrganizationName(QStringLiteral("VelDroid"));
+    app.setApplicationVersion(QStringLiteral("0.1.0"));
+
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+
+    AppController controller;
+
+    QQmlApplicationEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("App"), &controller);
+    engine.loadFromModule("VelDroid", "Main");
+
+    if (engine.rootObjects().isEmpty()) {
+        return -1;
+    }
+    return app.exec();
+}

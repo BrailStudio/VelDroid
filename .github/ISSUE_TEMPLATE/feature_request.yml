@@ -1,0 +1,38 @@
+name: Feature request
+description: Propose a capability or improvement
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What user problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+    validations:
+      required: true
+  - type: dropdown
+    id: milestone
+    attributes:
+      label: Likely milestone
+      options:
+        - M1 proof of concept
+        - M2 core engine
+        - M3 graphics and performance
+        - M4 gaming input
+        - M5 desktop product
+        - M6 integration
+        - M7 release candidate
+        - Unknown
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Risks or honesty concerns
+      description: Licensing, anti-cheat, performance claims, security implications.

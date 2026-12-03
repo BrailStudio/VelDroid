@@ -1,0 +1,40 @@
+name: Desktop shell
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "apps/desktop/**"
+      - "CMakeLists.txt"
+      - ".github/workflows/desktop-shell.yml"
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qt:
+    name: Qt 6 Quick build
+    runs-on: windows-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.7.2"
+          arch: win64_msvc2019_64
+          cache: true
+
+      - name: Configure
+        run: >
+          cmake -S . -B build-qt
+          -G "Visual Studio 17 2022" -A x64
+          -DVELDROID_BUILD_DESKTOP=ON
+          -DVELDROID_BUILD_TESTS=OFF
+          -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+
+      - name: Build
+        run: cmake --build build-qt --config Release --parallel

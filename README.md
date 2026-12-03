@@ -1,0 +1,95 @@
+# VelDroid
+
+**Android gaming, configured around your PC.**
+
+VelDroid is a Windows desktop Android emulator built on QEMU with a legally
+distributable AOSP-derived x86_64 guest. It targets modest Windows 10/11
+machines first, with Low/Medium/High performance profiles, honest hardware
+reporting and a full keyboard/mouse mapping subsystem.
+
+> **Status: pre-alpha / milestone 0.**
+> This repository currently contains the product scaffolding, the core domain
+> logic that can be tested without a hypervisor, and CI. It does **not** boot
+> Android yet. Milestone 1 (technical proof of concept) is where QEMU, WHPX and
+> a real guest image get proven. We will not claim a capability before it is
+> measured.
+
+## Why this repo exists
+
+The PRD (`docs/PRD.md`) sets the product direction. The engineering
+priority is not the dashboard — it is a repeatable, measurable Android boot. This
+repository is structured so that the desktop UI, virtualization layer, graphics
+stack, input system and Android guest can evolve independently.
+
+## What is here today
+
+| Area | State |
+| --- | --- |
+| Repository layout, build system, CI | Done |
+| `core`: config model + validation, hardware probe, profile advisor | Implemented, unit tested |
+| `virtualization`: QEMU command planning + accelerator selection | Implemented, unit tested |
+| `graphics`: renderer catalog/selection with honest labels | Implemented, unit tested |
+| `gaming`: keymap model, import/export, validation, input state tracker | Implemented, unit tested |
+| `apps/desktop`: Qt 6 Quick shell, dark theme, 6 pages | Scaffolded |
+| Android guest image | Documented plan, not built |
+| QEMU boot, WHPX, renderer bridge | Milestone 1 work |
+
+Nothing in this table is a compatibility guarantee.
+
+## Repository layout
+
+```
+apps/desktop        Qt 6 Quick desktop application (optional build)
+core                Hardware detection, configuration, performance advisor
+virtualization      QEMU command planning, WHPX/TCG accelerator selection
+graphics            Renderer catalog and selection (honest capability labels)
+gaming              Keymapping model, input state machine, game profiles
+integration         File sharing, clipboard, audio, networking, USB (planned)
+android             Guest image build and guest service notes (planned)
+installer           WiX packaging (planned)
+tests               GoogleTest unit tests
+tools               Developer utilities (planned)
+docs                Architecture, ADRs, roadmap, formats
+```
+
+## Build
+
+Developer builds require CMake 3.24+, a C++20 compiler and network access for
+`FetchContent` dependencies. See `docs/BUILDING.md`.
+
+```powershell
+cmake --preset dev
+cmake --build --preset dev
+ctest --preset dev
+```
+
+Building the desktop shell additionally requires Qt 6.5+:
+
+```powershell
+cmake --preset desktop
+cmake --build --preset desktop
+```
+
+## Documentation
+
+- `docs/ARCHITECTURE.md` — layers, boundaries, data flow
+- `docs/ROADMAP.md` — milestones M1–M7 mapped to the PRD
+- `docs/BUILDING.md` — prerequisites and presets
+- `docs/PRD.md` — product requirements document
+- `docs/keymapping-format.md` — keymap profile schema v1
+- `docs/adr/` — architecture decision records
+- `docs/LICENSING.md` — component licensing status (incomplete on purpose)
+- `SECURITY.md` — vulnerability reporting and security posture
+
+## Non-goals
+
+VelDroid does not bypass anti-cheat, device integrity or application security
+controls. It does not bundle Google Play Services without licensing, and it does
+not promise that every Android game will run or run well. Hardware requirements
+in the PRD are engineering targets, not guarantees.
+
+## License
+
+The project is currently **all rights reserved** while component licensing is
+reviewed. See `docs/LICENSING.md` before redistributing anything from this
+repository.

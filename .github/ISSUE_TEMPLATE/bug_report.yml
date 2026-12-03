@@ -1,0 +1,68 @@
+name: Bug report
+description: Report a defect in VelDroid
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include personal paths, passwords or guest application data.
+        Security issues go through SECURITY.md, not this form.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Actual behaviour, including the exact error text.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: VelDroid version or commit
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Windows version and build
+      placeholder: Windows 11 23H2 (22631.4169)
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: CPU / GPU / RAM
+    validations:
+      required: true
+  - type: dropdown
+    id: acceleration
+    attributes:
+      label: CPU acceleration
+      options:
+        - WHPX
+        - TCG (software)
+        - Not applicable / did not reach launch
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Paste only lines needed to understand the failure.
+      render: text

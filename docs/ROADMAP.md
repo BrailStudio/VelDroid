@@ -1,0 +1,87 @@
+# Roadmap
+
+Mapped to PRD section 14. Each milestone has an exit criterion that must be met
+before the next one starts. Dates are intentionally absent until Milestone 1
+produces real measurements.
+
+## M0 — Scaffold (done in this repository)
+
+- Monorepo layout, CMake, CI, docs, ADRs.
+- Core domain logic with unit tests: configuration schema, hardware model,
+  profile advisor, QEMU argv planner, renderer catalog, keymap schema, input
+  state, game profiles.
+- Qt Quick shell with the five primary pages and the first-run wizard skeleton.
+
+**Exit:** CI builds and tests pass on Windows. UI shells launch manually with Qt.
+
+## M1 — Technical proof of concept
+
+- Obtain or build a legally distributable AOSP-derived x86_64 image.
+- Pin a QEMU build and document its provenance and license.
+- Boot Android under QEMU with WHPX. Fall back to TCG for comparison.
+- Display Android in a window, prove keyboard/mouse input reaches the guest.
+- Verify user-mode networking and install one test APK.
+- Record CPU, RAM, renderer and frame-time data on a documented reference PC.
+
+**Exit:** repeatable boot on supported hardware with documented virtualization
+and graphics behaviour. No UI work happens before this.
+
+## M2 — Core emulator engine
+
+- QEMU process manager with job-object containment.
+- Instance configuration persistence, atomic writes, migrations.
+- Virtual disk creation and growth policy.
+- Start/stop/restart and graceful Android shutdown.
+- Guest status detection and structured logging.
+
+**Exit:** an instance can be managed without typing QEMU commands.
+
+## M3 — Graphics and performance
+
+- Prove or reject gfxstream, VirGL and ANGLE on Intel, AMD and NVIDIA.
+- Renderer detection and fallback with honest labels.
+- Resolution, DPI, FPS configuration and Low/Medium/High presets.
+- Measured dashboard: host CPU/RAM, guest FPS, frame-time distribution.
+
+**Exit:** measured rendering on the reference matrix, with software fallback.
+
+## M4 — Gaming input
+
+- Raw Input capture, focus-loss safety, release hotkey.
+- Tap, D-pad, joystick, swipe, shooting mode, sensitivity.
+- Visual editor with drag, resize, conflict detection.
+- Per-game profiles, import/export, regression tests.
+
+**Exit:** core control types usable in at least three tested titles.
+
+## M5 — Desktop product
+
+- Dashboard, library, settings, performance page, help and diagnostics.
+- First-run wizard with real checks and real downloads.
+- APK installation flow with architecture errors explained.
+
+**Exit:** a non-developer can install, configure and operate VelDroid.
+
+## M6 — Integration and compatibility
+
+- Shared folders, clipboard, audio, network diagnostics.
+- USB passthrough investigation and scoped support.
+- ARM translation evaluation (legal, redistributable only).
+- Public compatibility reports and recovery flow.
+
+**Exit:** compatibility matrix passes or limitations are documented.
+
+## M7 — Release candidate
+
+- Installer, uninstaller, code signing, update channels, rollback.
+- Privacy and license review, security review, hardware regression pass.
+
+**Exit:** PRD section 15 checklist passes with no critical security or
+data-loss defects.
+
+## Immediate next actions
+
+1. Decide the guest API level (PRD open question 1) with a written ADR.
+2. Produce a reproducible QEMU Windows build recipe (issue: milestone 1).
+3. Write the benchmark harness before the first boot so results are comparable.
+4. Add the IPC schema draft before the service exists.

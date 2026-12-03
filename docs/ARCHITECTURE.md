@@ -1,0 +1,93 @@
+# VelDroid architecture
+
+This document describes the intended structure. It is a working baseline, not a
+claim that every component exists.
+
+## Layers
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ apps/desktop            Qt 6 Quick UI (unprivileged)          │
+│  Home · My Games · Keymapping · Performance · Settings        │
+└───────────────────────────┬──────────────────────────────────┘
+                            │ authenticated local IPC (planned)
+┌───────────────────────────▼──────────────────────────────────┐
+│ core service            instance lifecycle, hardware probe,   │
+│  configuration · process manager · update manager             │
+└───────┬───────────────────────┬───────────────────────┬──────┘
+        │                       │                       │
+┌───────▼────────┐      ┌───────▼────────┐      ┌───────▼──────┐
+│ virtualization │      │ graphics       │      │ gaming       │
+│ QEMU + WHPX    │      │ renderer mgr   │      │ input/keymap │
+└───────┬────────┘      └───────┬────────┘      └───────┬──────┘
+        │                       │                       │
+        └──────────────┬────────┴───────────────┬───────┘
+                       ▼                        ▼
+              AOSP-derived x86_64 guest   Windows APIs (Raw Input,
+              + VelDroid guest services   named pipes, ETW, DXGI)
+```
+
+## Boundaries that must not be crossed
+
+1. **The UI is unprivileged.** It talks to the service through a versioned,
+   authenticated local channel. The UI never builds QEMU command lines.
+2. **Configuration is data, not code.** Every persisted document carries a
+   schema version and is validated before use. Unknown fields are ignored;
+   newer schemas are refused rather than misinterpreted.
+3. **Keymaps live outside the guest.** Android updates must never erase user
+   control profiles.
+4. **Virtualization is not graphics.** WHPX accelerates CPU execution only.
+   The active renderer is detected and reported separately.
+5. **No silent system changes.** VelDroid never disables Hyper-V, VBS,
+   Credential Guard or Memory Integrity, and never enables Windows features
+   without the user's explicit action.
+
+## Current components
+
+| Library | Responsibility | Tested |
+| --- | --- | --- |
+| `veldroid_core` | Hardware model, configuration schema, profile advisor | yes |
+| `veldroid_virtualization` | QEMU argv planning, accelerator selection, warnings | yes |
+| `veldroid_graphics` | Renderer catalog, selection, honest labels | yes |
+| `veldroid_gaming` | Keymap schema, validation, conflicts, input state | yes |
+| `apps/desktop` | Qt Quick shell | manual |
+
+## Launch sequence (target)
+
+1. Probe host and capabilities.
+2. Load instance configuration and validate it against detected limits.
+3. Acquire per-instance locks and check the disk image.
+4. Build a QEMU argv vector (never a shell string).
+5. Start the service-side process with a job object so QEMU dies with VelDroid.
+6. Attach the control channel and discover guest boot state.
+7. Expose measured metrics; label everything unmeasured as unknown.
+8. On shutdown, ask Android to power off, then terminate QEMU after a timeout.
+9. Persist a diagnostic record on any failure.
+
+## Renderer honesty rule
+
+`RendererInfo::hardware_accelerated` and `validated_on_windows` are separate
+flags. A renderer may be hardware-accelerated but unvalidated. The performance
+dashboard must show both. `veldroid_graphics` defaults to software and refuses
+to label it as hardware acceleration in any code path.
+
+## Configuration storage (planned)
+
+```
+%LOCALAPPDATA%\VelDroid\
+    settings.json
+    Keymaps\<game_id>\<profile>.json
+    GameProfiles\<package_id>.json
+    Instances\<instance_id>\instance.json
+    Instances\<instance_id>\system.qcow2
+    Logs\
+```
+
+`InstanceConfig` and `KeymapProfile` already round-trip through JSON with schema
+versioning. File I/O, migration history and atomic writes land in Milestone 2.
+
+## Open architectural questions
+
+Tracked in `docs/ROADMAP.md` and the PRD section 17: guest API level, QEMU build
+provenance, graphics bridge, guest drivers, legal ARM translation, Google
+services strategy, USB passthrough scope and minimum hardware.

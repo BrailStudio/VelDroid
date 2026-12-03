@@ -83,6 +83,7 @@ decision cannot be deferred until the editor is built.
 | Named pipe directly into the guest | The guest is a VM, not a Windows process; there is no shared kernel object |
 | vhost-vsock | A Linux-host feature; Windows host support is not something this project can rely on |
 | Shared memory | Needs its own synchronisation and framing, and has no natural per-message validation |
+| QEMU QMP `input-send-event` | No guest agent needed for keys and pointer, but it cannot inject arbitrary touch or multi-touch events, which is what keymapping mostly produces. Using it would split input across two mechanisms. |
 | `adb` only | Debug tool, textual, high latency, poor multi-touch, extra daemon |
 
 ## Consequences

@@ -100,7 +100,9 @@ unavailable rather than guessing.
 
 ### `ack` — guest to host
 
-Acknowledges a host request or reports a rejected one.
+Acknowledges a host request or reports a rejected one. Version 1 defines no
+host-to-guest request yet; `ack` exists now so the transport and codec are
+bidirectional from the start and later additions do not change the framing.
 
 | Field | Required | Rules |
 | --- | --- | --- |

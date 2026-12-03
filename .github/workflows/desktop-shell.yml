@@ -31,7 +31,6 @@ jobs:
       - name: Configure
         run: >
           cmake -S . -B build-qt
-          -G "Visual Studio 17 2022" -A x64
           -DVELDROID_BUILD_DESKTOP=ON
           -DVELDROID_BUILD_TESTS=OFF
           -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"

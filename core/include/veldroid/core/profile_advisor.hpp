@@ -1,5 +1,6 @@
 #pragma once
 
+#include "veldroid/core/hardware_info.hpp"
 #include "veldroid/core/performance_preset.hpp"
 #include "veldroid/core/validation.hpp"
 

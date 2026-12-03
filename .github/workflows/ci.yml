@@ -28,7 +28,6 @@ jobs:
       - name: Configure
         run: >
           cmake -S . -B build
-          -G "Visual Studio 17 2022" -A x64
           -DVELDROID_BUILD_TESTS=ON
           -DVELDROID_BUILD_DESKTOP=OFF
           -DVELDROID_WARNINGS_AS_ERRORS=ON

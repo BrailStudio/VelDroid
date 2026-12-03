@@ -44,7 +44,10 @@ Testing/
 *.img
 *.iso
 instances/
-Android/
+# Guest build output only; android/README.md is documentation and is tracked.
+android/out/
+android/images/
+android/.repo/
 
 # Logs and diagnostics
 *.log

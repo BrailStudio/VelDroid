@@ -81,7 +81,11 @@ data-loss defects.
 
 ## Immediate next actions
 
-1. Decide the guest API level (PRD open question 1) with a written ADR.
-2. Produce a reproducible QEMU Windows build recipe (issue: milestone 1).
-3. Write the benchmark harness before the first boot so results are comparable.
+1. ~~Decide the guest API level~~ — ADR 0006 selects Android 15 / API 35,
+   provisionally until issue #3 proves a virtio-capable image boots.
+2. Produce a reproducible QEMU Windows build recipe (issue #2; draft plan in
+   `docs/QEMU-BUILD.md`, not yet executed).
+3. ~~Write the benchmark harness before the first boot~~ — schema v1 is in
+   `tools/benchmark/` with CI tests; it still needs the real frame-time capture
+   path.
 4. Add the IPC schema draft before the service exists.

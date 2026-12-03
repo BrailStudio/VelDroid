@@ -57,6 +57,18 @@ VelDroid build with Qt must satisfy those terms; see `docs/LICENSING.md`.
 | `release` | Release | on | off | on |
 | `desktop` | Debug | on | on | off |
 
+## Benchmark harness
+
+The harness is standard-library Python and needs no build step:
+
+```powershell
+python tools/benchmark/veldroid_bench.py selftest
+python -m unittest discover -s tools/benchmark -p "test_*.py" -v
+```
+
+See `docs/BENCHMARKING.md`. It records and validates measurements; it does not
+create GPU measurements by itself.
+
 ## Troubleshooting
 
 - **`FetchContent` fails offline** — configure once with network access, or

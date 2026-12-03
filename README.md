@@ -33,6 +33,7 @@ stack, input system and Android guest can evolve independently.
 | `graphics`: renderer catalog/selection with honest labels | Implemented, unit tested |
 | `gaming`: keymap model, import/export, validation, input state tracker | Implemented, unit tested |
 | `apps/desktop`: Qt 6 Quick shell, dark theme, five pages | Scaffolded |
+| `tools/benchmark`: validated, comparable benchmark records | Implemented, unit tested |
 | Android guest image | Documented plan, not built |
 | QEMU boot, WHPX, renderer bridge | Milestone 1 work |
 
@@ -50,7 +51,7 @@ integration         File sharing, clipboard, audio, networking, USB (planned)
 android             Guest image build and guest service notes (planned)
 installer           WiX packaging (planned)
 tests               GoogleTest unit tests
-tools               Developer utilities (planned)
+tools               Benchmark harness and developer utilities
 docs                Architecture, ADRs, roadmap, formats
 ```
 
@@ -77,6 +78,8 @@ cmake --build --preset desktop
 - `docs/ARCHITECTURE.md` — layers, boundaries, data flow
 - `docs/ROADMAP.md` — milestones M1–M7 mapped to the PRD
 - `docs/BUILDING.md` — prerequisites and presets
+- `docs/QEMU-BUILD.md` — draft pinned QEMU/WHPX build plan (M1)
+- `docs/BENCHMARKING.md` — benchmark schema, commands and limits
 - `docs/PRD.md` — product requirements document
 - `docs/keymapping-format.md` — keymap profile schema v1
 - `docs/adr/` — architecture decision records

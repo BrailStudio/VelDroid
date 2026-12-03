@@ -1,5 +1,7 @@
 # VelDroid
 
+[![CI](https://github.com/BrailStudio/VelDroid/actions/workflows/ci.yml/badge.svg)](https://github.com/BrailStudio/VelDroid/actions/workflows/ci.yml)
+
 **Android gaming, configured around your PC.**
 
 VelDroid is a Windows desktop Android emulator built on QEMU with a legally
@@ -30,7 +32,7 @@ stack, input system and Android guest can evolve independently.
 | `virtualization`: QEMU command planning + accelerator selection | Implemented, unit tested |
 | `graphics`: renderer catalog/selection with honest labels | Implemented, unit tested |
 | `gaming`: keymap model, import/export, validation, input state tracker | Implemented, unit tested |
-| `apps/desktop`: Qt 6 Quick shell, dark theme, 6 pages | Scaffolded |
+| `apps/desktop`: Qt 6 Quick shell, dark theme, five pages | Scaffolded |
 | Android guest image | Documented plan, not built |
 | QEMU boot, WHPX, renderer bridge | Milestone 1 work |
 

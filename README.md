@@ -32,7 +32,7 @@ stack, input system and Android guest can evolve independently.
 | `virtualization`: QEMU command planning + accelerator selection | Implemented, unit tested |
 | `graphics`: renderer catalog/selection with honest labels | Implemented, unit tested |
 | `gaming`: keymap model, import/export, validation, input state tracker | Implemented, unit tested |
-| `protocol`: guest control-channel framing and message validation | Implemented, unit tested |
+| `protocol`: guest control-channel framing, message validation and boot-session state machine | Implemented, unit tested |
 | `apps/desktop`: Qt 6 Quick shell, dark theme, five pages | Scaffolded |
 | `tools/benchmark`: validated, comparable benchmark records | Implemented, unit tested |
 | Android guest image | Documented plan, not built |

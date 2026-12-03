@@ -90,4 +90,8 @@ data-loss defects.
    path.
 4. ~~Add the IPC schema draft before the service exists~~ — v1 guest control
    protocol is specified in `docs/guest-protocol.md` and implemented in
-   `protocol/`; the guest agent itself is still Milestone 1/2 work.
+   `protocol/`, including a host boot-session state machine with injected time;
+   the guest agent itself is still Milestone 1/2 work.
+5. Wire the QEMU chardev to `GuestSession` inside the service once issue #2
+   produces a runnable binary; until then the state machine is tested only with
+   synthetic messages.

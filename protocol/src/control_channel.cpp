@@ -241,6 +241,11 @@ core::ValidationReport validate(const Envelope& envelope) {
                          std::to_string(envelope.protocol_version));
     }
 
+    if (envelope.sequence == 0U) {
+        report.error("protocol.envelope.sequence",
+                     "sequence must start at 1 and increase");
+    }
+
     if (!envelope.payload.is_object()) {
         report.error("protocol.payload", "payload must be a JSON object");
         return report;
@@ -364,6 +369,66 @@ nlohmann::json make_ack(const Ack& ack) {
         payload["error"] = ack.error;
     }
     return payload;
+}
+
+std::optional<Hello> parse_hello(const nlohmann::json& payload,
+                                 core::ValidationReport& report) {
+    core::ValidationReport payload_report;
+    validate_hello(payload, payload_report);
+    merge_report(report, payload_report);
+    if (!payload_report.ok()) {
+        return std::nullopt;
+    }
+
+    Hello hello;
+    hello.image_version = payload.at("image_version").get<std::string>();
+    hello.android_api_level =
+        static_cast<int>(payload.at("android_api_level").get<std::uint64_t>());
+    const auto* capabilities = find_member(payload, "capabilities");
+    if (capabilities != nullptr) {
+        hello.capabilities = capabilities->get<std::vector<std::string>>();
+    }
+    return hello;
+}
+
+std::optional<BootStatus> parse_boot_state(const nlohmann::json& payload,
+                                           core::ValidationReport& report) {
+    core::ValidationReport payload_report;
+    validate_boot_state(payload, payload_report);
+    merge_report(report, payload_report);
+    if (!payload_report.ok()) {
+        return std::nullopt;
+    }
+
+    BootStatus status;
+    status.stage = *boot_stage_from_string(payload.at("stage").get<std::string>());
+    const auto* detail = find_member(payload, "detail");
+    if (detail != nullptr) {
+        status.detail = detail->get<std::string>();
+    }
+    return status;
+}
+
+std::optional<Health> parse_health(const nlohmann::json& payload,
+                                   core::ValidationReport& report) {
+    core::ValidationReport payload_report;
+    validate_health(payload, payload_report);
+    merge_report(report, payload_report);
+    if (!payload_report.ok()) {
+        return std::nullopt;
+    }
+
+    Health health;
+    health.uptime_seconds = payload.at("uptime_seconds").get<std::uint64_t>();
+    const auto* cpu_load = find_member(payload, "cpu_load_percent");
+    if (cpu_load != nullptr) {
+        health.cpu_load_percent = cpu_load->get<double>();
+    }
+    const auto* memory = find_member(payload, "memory_available_bytes");
+    if (memory != nullptr) {
+        health.memory_available_bytes = memory->get<std::uint64_t>();
+    }
+    return health;
 }
 
 Envelope make_message(MessageType type, std::uint64_t sequence,

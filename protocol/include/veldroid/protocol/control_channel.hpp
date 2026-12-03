@@ -91,6 +91,16 @@ struct Ack {
 [[nodiscard]] nlohmann::json make_health(const Health& health);
 [[nodiscard]] nlohmann::json make_ack(const Ack& ack);
 
+/// Typed extraction for already-validated payloads. Each function validates
+/// again, so calling one directly on untrusted JSON is safe; it returns nullopt
+/// and records issues when the payload is invalid.
+[[nodiscard]] std::optional<Hello> parse_hello(const nlohmann::json& payload,
+                                               core::ValidationReport& report);
+[[nodiscard]] std::optional<BootStatus> parse_boot_state(const nlohmann::json& payload,
+                                                         core::ValidationReport& report);
+[[nodiscard]] std::optional<Health> parse_health(const nlohmann::json& payload,
+                                                 core::ValidationReport& report);
+
 [[nodiscard]] Envelope make_message(MessageType type, std::uint64_t sequence,
                                     nlohmann::json payload);
 

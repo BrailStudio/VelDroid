@@ -188,6 +188,53 @@ for (const auto& message : decoder.drain(report)) {
 }
 ```
 
+## Host session state machine
+
+`protocol/guest_session.hpp` turns validated messages into a boot state. It is
+the thing the service and UI observe; they never reason about raw envelopes.
+
+```
+idle → awaiting_hello → booting → ready
+                          │  └────→ shutting_down
+                          ├──────→ faulted
+                          └──────→ hung
+any non-idle → closed (host close)
+```
+
+| State | Entered when | Deadline |
+| --- | --- | --- |
+| `idle` | Before `open()`, or after `reset()`. | none |
+| `awaiting_hello` | `open()`. Messages other than `hello` are ignored. | hello timeout |
+| `booting` | Valid `hello`, or `boot_state:booting`. | ready timeout |
+| `ready` | `boot_state:ready`. | none |
+| `shutting_down` | `boot_state:shutting_down`. | shutdown timeout |
+| `faulted` | `boot_state:faulted`, or any invalid message. | none |
+| `hung` | A deadline expired. | none |
+| `closed` | Host called `close()`, or the process ended. | none |
+
+Rules enforced by the class:
+
+- `faulted`, `hung` and `closed` are terminal. Only `open()` recovers.
+- A message before `hello` is ignored **without** consuming its sequence, so a
+  late but valid handshake still succeeds.
+- Sequence numbers must strictly increase. Reused or older ones are ignored and
+  warned about; they are not treated as a fault, because a duplicate is not
+  proof of malice.
+- Boot progress (`boot_state:booting` while already booting) never extends the
+  boot deadline. Returning to booting from `ready` or `shutting_down` counts a
+  reboot and starts a fresh ready deadline.
+- `ready` during `shutting_down` is ignored with a warning; a shutdown must not be
+  cancelled by a late status frame.
+- The clock is injected by the caller. A backwards timestamp is a warning, not a
+  crash, and never moves a deadline.
+- Timeout defaults live in `GuestSessionPolicy` and are policy, not protocol.
+  They must be confirmed by a measured boot in M1 before being presented as
+  correct.
+
+`hung` is deliberately distinct from `faulted`: a hang means the host stopped
+hearing from the guest, while a fault is something the guest reported. The UI must
+not collapse them into one message, because the recovery advice differs.
+
 ## Guest agent checklist
 
 The agent is not written yet. It must:
@@ -213,3 +260,8 @@ The agent is not written yet. It must:
 `tests/test_control_channel.cpp` covers envelope round-trips, payload validation,
 frame splitting/coalescing, oversize and zero-length frames, malformed JSON, and
 the rule that invalid messages are never delivered to consumers.
+
+`tests/test_guest_session.cpp` covers the state machine above with a fake clock:
+handshake deadline, boot deadline, ready, reboot counting, shutdown timeout,
+terminals, duplicate/stale sequences, invalid messages, reopen, and clock
+regressions.

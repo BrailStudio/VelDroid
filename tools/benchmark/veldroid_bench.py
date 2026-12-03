@@ -211,7 +211,10 @@ def validate_run(data: Any) -> tuple[list[str], list[str]]:
     if not _positive_int(build):
         errors.append("host.windows.build must be a positive integer")
     elif build < 19041:
-        errors.append("host.windows.build predates the supported Windows 10 2004 baseline")
+        errors.append(
+            f"host.windows.build ({build}) predates the supported "
+            "Windows 10 2004 baseline (19041)"
+        )
 
     if not _non_empty_str(_get(data, "host.gpu.name")):
         errors.append("host.gpu.name is required")

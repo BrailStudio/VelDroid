@@ -79,7 +79,15 @@ jobs:
           python-version: "3.12"
 
       - name: Self-test
-        run: python tools/benchmark/veldroid_bench.py selftest
+        run: python tools/benchmark/veldroid_bench.py selftest --write benchmark-selftest.json
 
       - name: Unit tests
         run: python -m unittest discover -s tools/benchmark -p "test_*.py" -v
+
+      - name: Upload the synthetic record
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-selftest-${{ github.sha }}
+          path: benchmark-selftest.json
+          if-no-files-found: error
+          retention-days: 30

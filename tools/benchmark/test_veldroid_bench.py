@@ -6,6 +6,7 @@ Standard library only, so CI can run them without installing anything.
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -268,6 +269,16 @@ class SelfTestTests(unittest.TestCase):
 
     def test_selftest_command_passes(self) -> None:
         self.assertEqual(bench.main(["selftest"]), bench.EXIT_OK)
+
+    def test_selftest_can_write_a_valid_record(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "records" / "selftest.json"
+            self.assertEqual(
+                bench.main(["selftest", "--write", str(output)]), bench.EXIT_OK
+            )
+            record = bench.load_run(output)
+            self.assertEqual(record["measurement"]["status"], "self_test")
+            self.assertEqual(record["schema_version"], bench.SCHEMA_VERSION)
 
 
 if __name__ == "__main__":

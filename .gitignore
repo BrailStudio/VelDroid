@@ -54,6 +54,7 @@ android/.repo/
 logs/
 diagnostics/
 support-bundle*.zip
+benchmark-selftest.json
 
 # OS noise
 Thumbs.db

@@ -11,8 +11,8 @@ guest, and it does not install anything.
 ## Commands
 
 ```powershell
-# Prove the harness itself works (deterministic, no hardware needed)
-python tools/benchmark/veldroid_bench.py selftest
+# Prove the harness itself works and keep the synthetic record as an example
+python tools/benchmark/veldroid_bench.py selftest --write benchmark-selftest.json
 
 # Show a best-effort host snapshot (Windows reads Win32 APIs)
 python tools/benchmark/veldroid_bench.py host

@@ -672,7 +672,7 @@ def _selftest_host() -> dict[str, Any]:
     }
 
 
-def _cmd_selftest(_: argparse.Namespace) -> int:
+def _cmd_selftest(args: argparse.Namespace) -> int:
     frames = _synthetic_frames()
     stats = compute_stats(frames)
     expected_avg = 1000.0 * len(frames) / sum(frames)
@@ -729,6 +729,12 @@ def _cmd_selftest(_: argparse.Namespace) -> int:
     allowed = compare_runs(run, other, allow_different_context=True)
     assert allowed["same_context"] is False
 
+    if args.write:
+        output = Path(args.write)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(run, indent=2) + "\n", encoding="utf-8")
+        print(f"wrote synthetic run record to {output}")
+
     print("selftest passed")
     return EXIT_OK
 
@@ -759,6 +765,11 @@ def build_parser() -> argparse.ArgumentParser:
     host_parser.set_defaults(func=_cmd_host)
 
     selftest_parser = subparsers.add_parser("selftest", help="run internal checks")
+    selftest_parser.add_argument(
+        "--write",
+        metavar="FILE",
+        help="write the synthetic run record to FILE so it can be validated later",
+    )
     selftest_parser.set_defaults(func=_cmd_selftest)
 
     return parser

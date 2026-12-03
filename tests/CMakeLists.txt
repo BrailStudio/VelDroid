@@ -1,0 +1,38 @@
+cmake_minimum_required(VERSION 3.24)
+
+include(FetchContent)
+
+FetchContent_Declare(
+    googletest
+    GIT_REPOSITORY https://github.com/google/googletest.git
+    GIT_TAG v1.14.0
+    GIT_SHALLOW TRUE
+    SYSTEM
+)
+FetchContent_MakeAvailable(googletest)
+
+add_executable(
+    veldroid_tests
+    test_game_profile.cpp
+    test_input_state.cpp
+    test_instance_config.cpp
+    test_keymap_profile.cpp
+    test_profile_advisor.cpp
+    test_qemu_command_builder.cpp
+    test_renderer_manager.cpp
+)
+
+target_link_libraries(
+    veldroid_tests
+    PRIVATE
+        GTest::gtest_main
+        veldroid_core
+        veldroid_gaming
+        veldroid_graphics
+        veldroid_virtualization
+)
+
+veldroid_apply_warnings(veldroid_tests)
+
+include(GoogleTest)
+gtest_discover_tests(veldroid_tests DISCOVERY_TIMEOUT 60)

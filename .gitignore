@@ -1,0 +1,58 @@
+# Build output
+build/
+out/
+bin/
+obj/
+cmake-build-*/
+CMakeUserPresets.json
+
+# CMake / IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Compiled
+*.exe
+*.dll
+*.pdb
+*.ilk
+*.lib
+*.obj
+*.o
+*.a
+*.so
+*.dylib
+
+# Qt generated
+*.qmlc
+*.jsc
+moc_*.cpp
+qrc_*.cpp
+ui_*.h
+.qmake.stash
+
+# Test / coverage
+Testing/
+*.gcda
+*.gcno
+*.profraw
+
+# Emulator artifacts (never commit guest data)
+*.qcow2
+*.img
+*.iso
+instances/
+Android/
+
+# Logs and diagnostics
+*.log
+logs/
+diagnostics/
+support-bundle*.zip
+
+# OS noise
+Thumbs.db
+Desktop.ini
+.DS_Store

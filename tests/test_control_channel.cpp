@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+namespace protocol = veldroid::protocol;
+
 namespace {
 
 using veldroid::core::ValidationReport;

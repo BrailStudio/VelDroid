@@ -13,6 +13,7 @@ FetchContent_MakeAvailable(googletest)
 
 add_executable(
     veldroid_tests
+    test_control_channel.cpp
     test_game_profile.cpp
     test_input_state.cpp
     test_instance_config.cpp
@@ -29,6 +30,7 @@ target_link_libraries(
         veldroid_core
         veldroid_gaming
         veldroid_graphics
+        veldroid_protocol
         veldroid_virtualization
 )
 

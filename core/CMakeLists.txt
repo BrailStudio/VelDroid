@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 set(SOURCES
+    src/config_store.cpp
     src/hardware_info.cpp
     src/hardware_probe.cpp
     src/instance_config.cpp

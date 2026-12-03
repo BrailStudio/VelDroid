@@ -95,3 +95,7 @@ data-loss defects.
 5. Wire the QEMU chardev to `GuestSession` inside the service once issue #2
    produces a runnable binary; until then the state machine is tested only with
    synthetic messages.
+6. ~~Persist instance configuration atomically~~ — `InstanceConfigStore` (ADR
+   0009) writes a flushed temporary file, renames it atomically, holds an OS
+   writer lock for its lifetime and reports a newer schema as a distinct state.
+   Tested through the real filesystem, including a second writer.

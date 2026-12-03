@@ -14,6 +14,7 @@ FetchContent_MakeAvailable(googletest)
 add_executable(
     veldroid_tests
     test_control_channel.cpp
+    test_config_store.cpp
     test_game_profile.cpp
     test_guest_session.cpp
     test_input_state.cpp

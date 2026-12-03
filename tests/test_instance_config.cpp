@@ -4,6 +4,8 @@
 
 using veldroid::core::InstanceConfig;
 using veldroid::core::PerformancePreset;
+using veldroid::core::instance_config_schema_version;
+using veldroid::core::is_safe_instance_id;
 using veldroid::core::make_instance_id;
 using veldroid::core::parse_instance_config;
 using veldroid::core::to_json_string;
@@ -85,6 +87,14 @@ TEST(InstanceConfig, RejectsMalformedJson) {
     EXPECT_FALSE(error.empty());
 }
 
+TEST(InstanceConfig, RejectsWrongTypedFieldsWithoutThrowing) {
+    std::string error;
+    const auto parsed = parse_instance_config(
+        R"({"schema_version":1,"id":"typed","display_name":5})", &error);
+    EXPECT_FALSE(parsed.has_value());
+    EXPECT_FALSE(error.empty());
+}
+
 TEST(InstanceConfig, ValidationReportsUnsafeValues) {
     InstanceConfig config = sample_config();
     config.display_name.clear();
@@ -124,4 +134,44 @@ TEST(InstanceConfig, InstanceIdsAreTruncatedToSafeLength) {
     const std::string id = make_instance_id(std::string(120, 'a'));
     EXPECT_LE(id.size(), 48U);
     EXPECT_EQ(id, std::string(48, 'a'));
+}
+
+TEST(InstanceConfig, SafeInstanceIdRules) {
+    EXPECT_TRUE(is_safe_instance_id("gaming"));
+    EXPECT_TRUE(is_safe_instance_id("a"));
+    EXPECT_TRUE(is_safe_instance_id("instance-2"));
+    EXPECT_TRUE(is_safe_instance_id(std::string(48, 'a')));
+
+    EXPECT_FALSE(is_safe_instance_id(""));
+    EXPECT_FALSE(is_safe_instance_id("Gaming"));
+    EXPECT_FALSE(is_safe_instance_id("-leading"));
+    EXPECT_FALSE(is_safe_instance_id("has space"));
+    EXPECT_FALSE(is_safe_instance_id("../escape"));
+    EXPECT_FALSE(is_safe_instance_id("back\\slash"));
+    EXPECT_FALSE(is_safe_instance_id("dot.name"));
+    EXPECT_FALSE(is_safe_instance_id(std::string(49, 'a')));
+}
+
+TEST(InstanceConfig, ValidationRejectsUnsafeIds) {
+    InstanceConfig config = sample_config();
+    config.id = "../escape";
+    EXPECT_FALSE(validate(config).ok());
+}
+
+TEST(InstanceConfig, SchemaVersionCanBeReadWithoutAFullParse) {
+    std::string error;
+
+    const auto version = instance_config_schema_version(R"({"schema_version":1})", &error);
+    ASSERT_TRUE(version.has_value());
+    EXPECT_EQ(*version, 1);
+    EXPECT_TRUE(error.empty());
+
+    EXPECT_FALSE(instance_config_schema_version("{not json", &error).has_value());
+    EXPECT_FALSE(error.empty());
+
+    EXPECT_FALSE(
+        instance_config_schema_version(R"({"schema_version":1.5})", &error).has_value());
+    EXPECT_FALSE(instance_config_schema_version(R"({"schema_version":0})", &error).has_value());
+    EXPECT_FALSE(instance_config_schema_version(R"({"id":"x"})", &error).has_value());
+    EXPECT_FALSE(instance_config_schema_version("[]", &error).has_value());
 }

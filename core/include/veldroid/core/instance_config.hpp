@@ -56,9 +56,19 @@ struct InstanceConfig {
 [[nodiscard]] std::optional<InstanceConfig> parse_instance_config(std::string_view text,
                                                                  std::string* error);
 
+/// Reads only `schema_version` from a document. Lets a caller distinguish a
+/// document written by a newer build from corrupt JSON before a full parse.
+[[nodiscard]] std::optional<int> instance_config_schema_version(std::string_view text,
+                                                               std::string* error);
+
 [[nodiscard]] ValidationReport validate(const InstanceConfig& config);
 
 /// Normalized, filesystem-safe instance id derived from a display name.
 [[nodiscard]] std::string make_instance_id(std::string_view display_name);
+
+/// True when `id` can be used as a single file-name component: 1-48 characters
+/// of `[a-z0-9-]`, not starting with a dash. The store refuses anything else,
+/// so a crafted id can never escape its configuration directory.
+[[nodiscard]] bool is_safe_instance_id(std::string_view id);
 
 } // namespace veldroid::core

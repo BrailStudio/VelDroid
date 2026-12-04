@@ -44,7 +44,10 @@ std::string unique_name(std::string_view prefix) {
 
 class TempDirectory {
 public:
-    TempDirectory() : path_(fs::temp_directory_path() / unique_name("veldroid-diag-test")) {}
+    TempDirectory() : path_(fs::temp_directory_path() / unique_name("veldroid-diag-test")) {
+        std::error_code ignored;
+        fs::create_directories(path_, ignored);
+    }
     ~TempDirectory() {
         std::error_code ignored;
         fs::remove_all(path_, ignored);
@@ -104,7 +107,7 @@ void write_text(const fs::path& path, std::string_view text) {
 
 bool listed_as_unmeasured(const nlohmann::json& report, std::string_view field) {
     for (const auto& entry : report["unmeasured_fields"]) {
-        if (entry == field) {
+        if (entry.is_string() && entry.get<std::string>() == field) {
             return true;
         }
     }
@@ -150,7 +153,7 @@ TEST(Diagnostics, FullReportIsReadableAndStructured) {
     EXPECT_EQ(json["hardware_backend"], "static");
     EXPECT_EQ(json["hardware"]["cpu"]["model"], "Test CPU");
     EXPECT_EQ(json["hardware"]["gpu"]["vendor"], "nvidia");
-    EXPECT_EQ(json["hardware"]["virtualization"]["whpx_available"], true);
+    EXPECT_TRUE(json["hardware"]["virtualization"]["whpx_available"].get<bool>());
     EXPECT_TRUE(json["unmeasured_fields"].empty());
     EXPECT_TRUE(json["facts"].empty());
 }

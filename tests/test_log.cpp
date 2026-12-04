@@ -43,7 +43,10 @@ std::string unique_name(std::string_view prefix) {
 
 class TempDirectory {
 public:
-    TempDirectory() : path_(fs::temp_directory_path() / unique_name("veldroid-log-test")) {}
+    TempDirectory() : path_(fs::temp_directory_path() / unique_name("veldroid-log-test")) {
+        std::error_code ignored;
+        fs::create_directories(path_, ignored);
+    }
     ~TempDirectory() {
         std::error_code ignored;
         fs::remove_all(path_, ignored);

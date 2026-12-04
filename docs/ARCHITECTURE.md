@@ -49,7 +49,7 @@ claim that every component exists.
 
 | Library | Responsibility | Tested |
 | --- | --- | --- |
-| `veldroid_core` | Hardware model, configuration schema, profile advisor | yes |
+| `veldroid_core` | Hardware model, configuration schema/store, profile advisor, logging/diagnostics | yes |
 | `veldroid_virtualization` | QEMU argv planning, accelerator selection, warnings | yes |
 | `veldroid_graphics` | Renderer catalog, selection, honest labels | yes |
 | `veldroid_gaming` | Keymap schema, validation, conflicts, input state | yes |

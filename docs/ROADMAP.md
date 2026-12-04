@@ -99,3 +99,8 @@ data-loss defects.
    0009) writes a flushed temporary file, renames it atomically, holds an OS
    writer lock for its lifetime and reports a newer schema as a distinct state.
    Tested through the real filesystem, including a second writer.
+7. ~~Add structured logging and diagnostics before the service exists~~ — JSON
+   log records with field redaction, size-capped rotation and a file-level
+   deletion tool (ADR 0010); diagnostics reports mark unmeasured values instead
+   of guessing, and support bundles require an explicit, path-listing consent
+   step. Tested, but not yet wired into a service or UI.

@@ -15,11 +15,13 @@ add_executable(
     veldroid_tests
     test_control_channel.cpp
     test_config_store.cpp
+    test_diagnostics.cpp
     test_game_profile.cpp
     test_guest_session.cpp
     test_input_state.cpp
     test_instance_config.cpp
     test_keymap_profile.cpp
+    test_log.cpp
     test_profile_advisor.cpp
     test_qemu_command_builder.cpp
     test_renderer_manager.cpp

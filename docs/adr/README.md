@@ -11,6 +11,7 @@
 | [0007](0007-benchmark-methodology.md) | Benchmark records are validated, context-comparable JSON | Accepted |
 | [0008](0008-guest-control-channel.md) | Guest control over virtio-serial; input not over adb | Accepted |
 | [0009](0009-instance-config-persistence.md) | Atomic config writes, OS writer lock, explicit newer-schema state | Accepted |
+| [0010](0010-structured-logging-and-diagnostics.md) | JSON log records, field redaction, rotation, consent-gated support bundles | Accepted |
 
 New decisions get a numbered file. Superseded ADRs stay in place with a status
 change; they are never deleted.

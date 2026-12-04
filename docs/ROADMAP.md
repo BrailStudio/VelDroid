@@ -104,3 +104,9 @@ data-loss defects.
    deletion tool (ADR 0010); diagnostics reports mark unmeasured values instead
    of guessing, and support bundles require an explicit, path-listing consent
    step. Tested, but not yet wired into a service or UI.
+8. ~~Contain the QEMU process~~ — `ProcessManager` launches an argv vector
+   without a shell, assigns the child to a kill-on-close Windows job object
+   before it runs, holds a per-instance OS lock, and drives
+   running/stopping/killing/stopped/failed states with injected time. Unit
+   tested with fakes and integration tested against real child processes on
+   Windows; not yet run against QEMU.

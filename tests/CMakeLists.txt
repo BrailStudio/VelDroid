@@ -23,10 +23,17 @@ add_executable(
     test_instance_config.cpp
     test_keymap_profile.cpp
     test_log.cpp
+    test_process_manager.cpp
     test_profile_advisor.cpp
     test_qemu_command_builder.cpp
     test_renderer_manager.cpp
 )
+
+if(WIN32)
+    add_executable(veldroid_test_child support/test_child.cpp)
+    veldroid_apply_warnings(veldroid_test_child)
+    add_dependencies(veldroid_tests veldroid_test_child)
+endif()
 
 target_link_libraries(
     veldroid_tests

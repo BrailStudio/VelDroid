@@ -29,7 +29,7 @@ stack, input system and Android guest can evolve independently.
 | --- | --- |
 | Repository layout, build system, CI | Done |
 | `core`: config model + validation, atomic config store, hardware probe, profile advisor, structured logging + diagnostics | Implemented, unit tested |
-| `virtualization`: QEMU command planning + accelerator selection | Implemented, unit tested |
+| `virtualization`: QEMU command planning + accelerator selection + job-object process containment | Implemented, unit tested |
 | `graphics`: renderer catalog/selection with honest labels | Implemented, unit tested |
 | `gaming`: keymap model, import/export, validation, input state tracker | Implemented, unit tested |
 | `protocol`: guest control-channel framing, message validation and boot-session state machine | Implemented, unit tested |
@@ -45,7 +45,7 @@ Nothing in this table is a compatibility guarantee.
 ```
 apps/desktop        Qt 6 Quick desktop application (optional build)
 core                Hardware detection, configuration persistence, performance advisor, logging/diagnostics
-virtualization      QEMU command planning, WHPX/TCG accelerator selection
+virtualization      QEMU command planning, WHPX/TCG accelerator selection, process containment
 graphics            Renderer catalog and selection (honest capability labels)
 gaming              Keymapping model, input state machine, game profiles
 protocol            Host-guest control channel framing and message schemas
@@ -84,6 +84,7 @@ cmake --build --preset desktop
 - `docs/BENCHMARKING.md` — benchmark schema, commands and limits
 - `docs/guest-protocol.md` — host/guest control protocol v1
 - `docs/logging-and-diagnostics.md` — log format, redaction, rotation and support bundles
+- `docs/process-management.md` — QEMU launch, job-object containment and the process state machine
 - `docs/PRD.md` — product requirements document
 - `docs/keymapping-format.md` — keymap profile schema v1
 - `docs/adr/` — architecture decision records

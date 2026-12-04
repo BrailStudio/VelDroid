@@ -1,5 +1,7 @@
 #include "veldroid/core/config_store.hpp"
 
+#include "veldroid/core/file_lock.hpp"
+
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
@@ -188,102 +190,6 @@ bool read_file(const std::filesystem::path& path, std::string& out, std::string&
 
 } // namespace
 
-namespace detail {
-
-class WriterLock {
-public:
-    ~WriterLock();
-
-    WriterLock(const WriterLock&) = delete;
-    WriterLock& operator=(const WriterLock&) = delete;
-
-    static std::unique_ptr<WriterLock> acquire(const std::filesystem::path& path,
-                                               std::string& error);
-
-private:
-    WriterLock() = default;
-
-#ifdef _WIN32
-    HANDLE handle_ = INVALID_HANDLE_VALUE;
-#else
-    int fd_ = -1;
-#endif
-};
-
-std::unique_ptr<WriterLock> WriterLock::acquire(const std::filesystem::path& path,
-                                                std::string& error) {
-    auto lock = std::unique_ptr<WriterLock>(new WriterLock());
-
-#ifdef _WIN32
-    const HANDLE handle = ::CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE,
-                                        FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                                        OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (handle == INVALID_HANDLE_VALUE) {
-        const auto detail = os_error("CreateFile");
-        error = "could not open the configuration lock: " + detail;
-        return nullptr;
-    }
-
-    OVERLAPPED overlapped{};
-    if (::LockFileEx(handle, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, MAXDWORD,
-                     MAXDWORD, &overlapped) == FALSE) {
-        const DWORD code = ::GetLastError();
-        ::CloseHandle(handle);
-        if (code == ERROR_LOCK_VIOLATION) {
-            error = "another VelDroid process already owns this configuration directory";
-        } else {
-            error = "could not lock the configuration directory (Win32 error " +
-                    std::to_string(static_cast<int>(code)) + "): " +
-                    std::system_category().message(static_cast<int>(code));
-        }
-        return nullptr;
-    }
-    lock->handle_ = handle;
-#else
-    int flags = O_RDWR | O_CREAT;
-#ifdef O_CLOEXEC
-    flags |= O_CLOEXEC;
-#endif
-    const int fd = ::open(path.c_str(), flags, 0644);
-    if (fd < 0) {
-        const auto detail = os_error("open");
-        error = "could not open the configuration lock: " + detail;
-        return nullptr;
-    }
-    if (::flock(fd, LOCK_EX | LOCK_NB) != 0) {
-        const int code = errno;
-        ::close(fd);
-        if (code == EWOULDBLOCK) {
-            error = "another VelDroid process already owns this configuration directory";
-        } else {
-            error = "could not lock the configuration directory (error " +
-                    std::to_string(code) + "): " + std::generic_category().message(code);
-        }
-        return nullptr;
-    }
-    lock->fd_ = fd;
-#endif
-
-    return lock;
-}
-
-WriterLock::~WriterLock() {
-#ifdef _WIN32
-    if (handle_ != INVALID_HANDLE_VALUE) {
-        OVERLAPPED overlapped{};
-        ::UnlockFileEx(handle_, 0, MAXDWORD, MAXDWORD, &overlapped);
-        ::CloseHandle(handle_);
-    }
-#else
-    if (fd_ >= 0) {
-        ::flock(fd_, LOCK_UN);
-        ::close(fd_);
-    }
-#endif
-}
-
-} // namespace detail
-
 std::unique_ptr<InstanceConfigStore> InstanceConfigStore::open(
     std::filesystem::path directory, std::string& error) {
     if (directory.empty()) {
@@ -302,7 +208,7 @@ std::unique_ptr<InstanceConfigStore> InstanceConfigStore::open(
         return nullptr;
     }
 
-    auto lock = detail::WriterLock::acquire(directory / ".writer.lock", error);
+    auto lock = FileLock::try_acquire(directory / ".writer.lock", error);
     if (!lock) {
         return nullptr;
     }
@@ -312,7 +218,7 @@ std::unique_ptr<InstanceConfigStore> InstanceConfigStore::open(
 }
 
 InstanceConfigStore::InstanceConfigStore(std::filesystem::path directory,
-                                         std::unique_ptr<detail::WriterLock> lock)
+                                         std::unique_ptr<FileLock> lock)
     : directory_(std::move(directory)), lock_(std::move(lock)) {}
 
 InstanceConfigStore::~InstanceConfigStore() = default;

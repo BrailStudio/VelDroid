@@ -16,6 +16,7 @@ add_executable(
     test_control_channel.cpp
     test_config_store.cpp
     test_diagnostics.cpp
+    test_file_lock.cpp
     test_game_profile.cpp
     test_guest_session.cpp
     test_input_state.cpp

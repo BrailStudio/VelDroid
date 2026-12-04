@@ -10,9 +10,7 @@
 
 namespace veldroid::core {
 
-namespace detail {
-class WriterLock;
-} // namespace detail
+class FileLock;
 
 enum class ConfigLoadStatus {
     /// No configuration file exists for that instance yet.
@@ -72,10 +70,10 @@ public:
 
 private:
     InstanceConfigStore(std::filesystem::path directory,
-                        std::unique_ptr<detail::WriterLock> lock);
+                        std::unique_ptr<FileLock> lock);
 
     std::filesystem::path directory_;
-    std::unique_ptr<detail::WriterLock> lock_;
+    std::unique_ptr<FileLock> lock_;
 };
 
 } // namespace veldroid::core

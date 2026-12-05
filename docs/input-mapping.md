@@ -91,9 +91,12 @@ mapper ignores them rather than approximating a gesture:
 - `custom`
 
 Multi-finger chords beyond independent controls are not modelled. There is no
-gesture recorder. There is no guest transport in this repository: a future
-virtualization layer must encode these `TouchEvent` samples for the chosen
-QEMU input path and then measure real latency on a booting guest.
+gesture recorder. There is no guest transport in this repository. ADR 0008
+already selects the virtio-serial guest control channel (never `adb` or QMP
+`input-send-event`) for injected input in a later protocol version, but batch
+encoding and multi-touch semantics are not frozen. A future virtualization layer
+must encode these `TouchEvent` samples for that channel and then measure real
+latency on a booting guest.
 
 ## Tests
 

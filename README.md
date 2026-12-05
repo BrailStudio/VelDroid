@@ -87,6 +87,7 @@ cmake --build --preset desktop
 - `docs/process-management.md` — QEMU launch, job-object containment and the process state machine
 - `docs/PRD.md` — product requirements document
 - `docs/keymapping-format.md` — keymap profile schema v1
+- `docs/input-mapping.md` — touch mapping conventions and untested guest transport
 - `docs/adr/` — architecture decision records
 - `docs/LICENSING.md` — component licensing status (incomplete on purpose)
 - `SECURITY.md` — vulnerability reporting and security posture

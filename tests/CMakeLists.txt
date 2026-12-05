@@ -27,6 +27,7 @@ add_executable(
     test_profile_advisor.cpp
     test_qemu_command_builder.cpp
     test_renderer_manager.cpp
+    test_touch_mapper.cpp
 )
 
 if(WIN32)

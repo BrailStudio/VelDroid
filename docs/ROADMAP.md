@@ -110,3 +110,8 @@ data-loss defects.
    running/stopping/killing/stopped/failed states with injected time. Unit
    tested with fakes and integration tested against real child processes on
    Windows; not yet run against QEMU.
+9. ~~Turn keymap controls into deterministic touches~~ — `TouchMapper` maps
+   normalized tap, D-pad, joystick, repeated-tap, swipe and shooting-mode
+   controls to bounded, timestamped `TouchEvent` samples with injected time
+   (docs/input-mapping.md). Unit tested only; there is still no guest transport,
+   so in-game behaviour and latency remain unmeasured.

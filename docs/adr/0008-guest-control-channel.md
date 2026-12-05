@@ -99,6 +99,9 @@ decision cannot be deferred until the editor is built.
   host cannot half-apply input from a newer guest.
 - A hung guest can leave a frame half-written. The host applies a read timeout and
   reports "guest unresponsive" rather than waiting forever.
+- A failure to open or read the byte transport is tracked as `connection_failed`,
+  distinct from `hung`; it carries reconnect advice and never pretends a guest
+  message was received.
 
 ## Open items
 

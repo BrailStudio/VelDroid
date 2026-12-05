@@ -92,9 +92,11 @@ data-loss defects.
    protocol is specified in `docs/guest-protocol.md` and implemented in
    `protocol/`, including a host boot-session state machine with injected time;
    the guest agent itself is still Milestone 1/2 work.
-5. Wire the QEMU chardev to `GuestSession` inside the service once issue #2
-   produces a runnable binary; until then the state machine is tested only with
-   synthetic messages.
+5. Wire the QEMU chardev to `GuestChannel` inside the service once issue #2
+   produces a runnable binary. The binder already joins `FrameDecoder` and
+   `GuestSession`, adds a distinct `connection_failed` state and recovery advice
+   for hangs/faults, and is tested with synthetic bytes; the real chardev and
+   guest agent are still missing.
 6. ~~Persist instance configuration atomically~~ — `InstanceConfigStore` (ADR
    0009) writes a flushed temporary file, renames it atomically, holds an OS
    writer lock for its lifetime and reports a newer schema as a distinct state.

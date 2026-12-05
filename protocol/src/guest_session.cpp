@@ -37,10 +37,58 @@ std::string_view to_string(GuestSessionState state) {
         return "faulted";
     case GuestSessionState::Hung:
         return "hung";
+    case GuestSessionState::ConnectionFailed:
+        return "connection_failed";
     case GuestSessionState::Closed:
         return "closed";
     }
     return "unknown";
+}
+
+std::string_view to_string(GuestRecoveryKind kind) {
+    switch (kind) {
+    case GuestRecoveryKind::None:
+        return "none";
+    case GuestRecoveryKind::Reconnect:
+        return "reconnect";
+    case GuestRecoveryKind::Restart:
+        return "restart";
+    case GuestRecoveryKind::ForceStop:
+        return "force_stop";
+    }
+    return "unknown";
+}
+
+GuestRecovery recovery_for(const GuestSessionSnapshot& snapshot) {
+    GuestRecovery recovery;
+    recovery.kind = snapshot.recovery;
+
+    const std::string reason =
+        snapshot.reason.empty() ? std::string("The guest session ended.") : snapshot.reason;
+
+    switch (recovery.kind) {
+    case GuestRecoveryKind::None:
+        return recovery;
+    case GuestRecoveryKind::Reconnect:
+        recovery.summary = "Reconnect to the guest";
+        recovery.detail =
+            reason +
+            " Check that the emulator is running and that the guest channel is configured, "
+            "then reconnect.";
+        return recovery;
+    case GuestRecoveryKind::Restart:
+        recovery.summary = "Restart the instance";
+        recovery.detail = reason +
+                          " Stop the instance and start it again. If it repeats, open "
+                          "diagnostics.";
+        return recovery;
+    case GuestRecoveryKind::ForceStop:
+        recovery.summary = "Force stop the instance";
+        recovery.detail = reason +
+                          " The guest did not finish shutting down. Force stop the instance.";
+        return recovery;
+    }
+    return recovery;
 }
 
 GuestSession::GuestSession(GuestSessionPolicy policy) : policy_(policy) {}
@@ -65,6 +113,7 @@ bool GuestSession::terminal() const {
     switch (snapshot_.state) {
     case GuestSessionState::Faulted:
     case GuestSessionState::Hung:
+    case GuestSessionState::ConnectionFailed:
     case GuestSessionState::Closed:
         return true;
     default:
@@ -99,18 +148,18 @@ core::ValidationReport GuestSession::handle(const Envelope& envelope,
         return report;
     }
 
+    if (terminal()) {
+        report.warning("session.terminal",
+                       "message ignored after the session ended");
+        return report;
+    }
+
     const auto validation = validate(envelope);
     merge_issues(report, validation);
     if (!validation.ok()) {
         report.error("session.protocol_fault",
                      "invalid message faulted the session");
         fault(now, "invalid message");
-        return report;
-    }
-
-    if (terminal()) {
-        report.warning("session.terminal",
-                       "message ignored after the session ended");
         return report;
     }
 
@@ -142,6 +191,7 @@ core::ValidationReport GuestSession::handle(const Envelope& envelope,
     case GuestSessionState::Idle:
     case GuestSessionState::Faulted:
     case GuestSessionState::Hung:
+    case GuestSessionState::ConnectionFailed:
     case GuestSessionState::Closed:
         break;
     }
@@ -166,7 +216,8 @@ core::ValidationReport GuestSession::tick(std::uint64_t now_ms) {
             "guest did not send hello within " +
             std::to_string(policy_.hello_timeout_ms) + " ms";
         report.error("session.timeout", reason);
-        transition(GuestSessionState::Hung, now_ms_, reason);
+        transition(GuestSessionState::Hung, now_ms_, reason,
+                   GuestRecoveryKind::Reconnect);
         break;
     }
     case GuestSessionState::Booting: {
@@ -174,7 +225,7 @@ core::ValidationReport GuestSession::tick(std::uint64_t now_ms) {
             "boot did not become ready within " +
             std::to_string(policy_.ready_timeout_ms) + " ms";
         report.error("session.timeout", reason);
-        transition(GuestSessionState::Hung, now_ms_, reason);
+        transition(GuestSessionState::Hung, now_ms_, reason, GuestRecoveryKind::Restart);
         break;
     }
     case GuestSessionState::ShuttingDown: {
@@ -182,13 +233,15 @@ core::ValidationReport GuestSession::tick(std::uint64_t now_ms) {
             "guest did not finish shutting down within " +
             std::to_string(policy_.shutdown_timeout_ms) + " ms";
         report.error("session.timeout", reason);
-        transition(GuestSessionState::Hung, now_ms_, reason);
+        transition(GuestSessionState::Hung, now_ms_, reason,
+                   GuestRecoveryKind::ForceStop);
         break;
     }
     case GuestSessionState::Idle:
     case GuestSessionState::Ready:
     case GuestSessionState::Faulted:
     case GuestSessionState::Hung:
+    case GuestSessionState::ConnectionFailed:
     case GuestSessionState::Closed:
         break;
     }
@@ -211,6 +264,26 @@ core::ValidationReport GuestSession::close(std::uint64_t now_ms, std::string rea
     return report;
 }
 
+core::ValidationReport GuestSession::connection_failed(std::uint64_t now_ms,
+                                                        std::string reason) {
+    core::ValidationReport report;
+    advance_clock(now_ms, report);
+
+    if (terminal()) {
+        report.warning("session.terminal",
+                       "connection failure ignored after the session ended");
+        return report;
+    }
+
+    if (reason.empty()) {
+        reason = "guest channel could not be opened";
+    }
+    report.error("session.connection_failed", reason);
+    transition(GuestSessionState::ConnectionFailed, now_ms_, std::move(reason),
+               GuestRecoveryKind::Reconnect);
+    return report;
+}
+
 void GuestSession::reset() {
     snapshot_ = GuestSessionSnapshot{};
     deadline_ms_.reset();
@@ -228,15 +301,17 @@ void GuestSession::advance_clock(std::uint64_t now_ms,
 }
 
 void GuestSession::transition(GuestSessionState state, std::uint64_t now_ms,
-                              std::string reason) {
+                              std::string reason, GuestRecoveryKind recovery) {
     snapshot_.state = state;
     snapshot_.state_since_ms = now_ms;
     snapshot_.reason = std::move(reason);
+    snapshot_.recovery = recovery;
     deadline_ms_.reset();
 }
 
 void GuestSession::fault(std::uint64_t now_ms, std::string reason) {
-    transition(GuestSessionState::Faulted, now_ms, std::move(reason));
+    transition(GuestSessionState::Faulted, now_ms, std::move(reason),
+               GuestRecoveryKind::Restart);
 }
 
 void GuestSession::accept_hello(const Envelope& envelope, std::uint64_t now_ms,
@@ -291,7 +366,8 @@ void GuestSession::accept_boot_state(const Envelope& envelope, std::uint64_t now
         transition(GuestSessionState::Faulted, now_ms,
                    status->detail.empty()
                        ? std::string("guest reported faulted")
-                       : status->detail);
+                       : status->detail,
+                   GuestRecoveryKind::Restart);
         break;
     case BootStage::ShuttingDown:
         if (snapshot_.state == GuestSessionState::ShuttingDown) {

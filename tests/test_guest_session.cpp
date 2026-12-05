@@ -84,7 +84,16 @@ TEST(GuestSession, StateNamesAreStable) {
               "shutting_down");
     EXPECT_EQ(protocol::to_string(GuestSessionState::Faulted), "faulted");
     EXPECT_EQ(protocol::to_string(GuestSessionState::Hung), "hung");
+    EXPECT_EQ(protocol::to_string(GuestSessionState::ConnectionFailed),
+              "connection_failed");
     EXPECT_EQ(protocol::to_string(GuestSessionState::Closed), "closed");
+
+    EXPECT_EQ(protocol::to_string(protocol::GuestRecoveryKind::None), "none");
+    EXPECT_EQ(protocol::to_string(protocol::GuestRecoveryKind::Reconnect),
+              "reconnect");
+    EXPECT_EQ(protocol::to_string(protocol::GuestRecoveryKind::Restart), "restart");
+    EXPECT_EQ(protocol::to_string(protocol::GuestRecoveryKind::ForceStop),
+              "force_stop");
 }
 
 TEST(GuestSession, StartsIdle) {
@@ -424,4 +433,115 @@ TEST(GuestSession, DeadlineArithmeticSaturates) {
     const auto report = session.tick(UINT64_MAX);
     EXPECT_FALSE(report.ok());
     EXPECT_EQ(session.state(), GuestSessionState::Hung);
+}
+
+TEST(GuestSession, ConnectionFailureIsTerminalAndDiagnosable) {
+    GuestSession session;
+    const auto report = session.connection_failed(100, "named pipe open failed");
+    EXPECT_FALSE(report.ok());
+    EXPECT_TRUE(has_code(report, "session.connection_failed"));
+    EXPECT_EQ(session.state(), GuestSessionState::ConnectionFailed);
+    EXPECT_TRUE(session.terminal());
+    EXPECT_FALSE(session.deadline_ms().has_value());
+    EXPECT_EQ(session.snapshot().reason, "named pipe open failed");
+    EXPECT_EQ(session.snapshot().recovery, protocol::GuestRecoveryKind::Reconnect);
+
+    const auto recovery = protocol::recovery_for(session.snapshot());
+    EXPECT_TRUE(recovery.needed());
+    EXPECT_EQ(recovery.kind, protocol::GuestRecoveryKind::Reconnect);
+    EXPECT_EQ(recovery.summary, "Reconnect to the guest");
+    EXPECT_NE(recovery.detail.find("named pipe open failed"), std::string::npos);
+}
+
+TEST(GuestSession, ConnectionFailureWithoutReasonStillExplainsItself) {
+    GuestSession session;
+    session.connection_failed(0, {});
+    EXPECT_EQ(session.snapshot().reason, "guest channel could not be opened");
+    EXPECT_FALSE(protocol::recovery_for(session.snapshot()).detail.empty());
+}
+
+TEST(GuestSession, InvalidMessageCannotRewriteAConnectionFailure) {
+    GuestSession session;
+    session.connection_failed(0, "connect refused");
+
+    auto bad = health_envelope(1, 0);
+    const auto report = session.handle(bad, 10);
+    EXPECT_TRUE(report.ok());
+    EXPECT_TRUE(has_code(report, "session.terminal"));
+    EXPECT_EQ(session.state(), GuestSessionState::ConnectionFailed);
+    EXPECT_EQ(session.snapshot().reason, "connect refused");
+}
+
+TEST(GuestSession, ConnectionFailureAfterReadyKeepsTheHandshake) {
+    GuestSession session = started_session();
+    session.handle(boot_envelope(BootStage::Ready, 2), 200);
+    ASSERT_EQ(session.state(), GuestSessionState::Ready);
+
+    session.connection_failed(300, "read failed");
+    EXPECT_EQ(session.state(), GuestSessionState::ConnectionFailed);
+    ASSERT_TRUE(session.snapshot().hello.has_value());
+    EXPECT_EQ(session.snapshot().reason, "read failed");
+}
+
+TEST(GuestSession, ReopenRecoversFromConnectionFailure) {
+    GuestSession session(fast_policy());
+    session.connection_failed(0, "connect refused");
+
+    const auto report = session.open(100);
+    EXPECT_TRUE(report.ok());
+    EXPECT_EQ(session.state(), GuestSessionState::AwaitingHello);
+    EXPECT_EQ(session.snapshot().recovery, protocol::GuestRecoveryKind::None);
+    EXPECT_TRUE(session.snapshot().reason.empty());
+}
+
+TEST(GuestSession, RecoveryAdviceForStartupHangIsReconnect) {
+    GuestSession session(fast_policy());
+    session.open(0);
+    session.tick(1'000);
+    ASSERT_EQ(session.state(), GuestSessionState::Hung);
+    EXPECT_EQ(session.snapshot().recovery, protocol::GuestRecoveryKind::Reconnect);
+
+    const auto recovery = protocol::recovery_for(session.snapshot());
+    EXPECT_EQ(recovery.summary, "Reconnect to the guest");
+    EXPECT_NE(recovery.detail.find("hello"), std::string::npos);
+}
+
+TEST(GuestSession, RecoveryAdviceForBootHangIsRestart) {
+    GuestSession session = started_session();
+    session.tick(5'100);
+    ASSERT_EQ(session.state(), GuestSessionState::Hung);
+    EXPECT_EQ(session.snapshot().recovery, protocol::GuestRecoveryKind::Restart);
+
+    const auto recovery = protocol::recovery_for(session.snapshot());
+    EXPECT_EQ(recovery.summary, "Restart the instance");
+    EXPECT_NE(recovery.detail.find("boot did not become ready"), std::string::npos);
+}
+
+TEST(GuestSession, RecoveryAdviceForShutdownHangIsForceStop) {
+    GuestSession session = started_session();
+    session.handle(boot_envelope(BootStage::ShuttingDown, 2), 200);
+    session.tick(2'300);
+    ASSERT_EQ(session.state(), GuestSessionState::Hung);
+    EXPECT_EQ(session.snapshot().recovery, protocol::GuestRecoveryKind::ForceStop);
+
+    const auto recovery = protocol::recovery_for(session.snapshot());
+    EXPECT_EQ(recovery.summary, "Force stop the instance");
+}
+
+TEST(GuestSession, RecoveryAdviceForFaultedIsRestart) {
+    GuestSession session = started_session();
+    session.handle(boot_envelope(BootStage::Faulted, 2, "init died"), 200);
+    ASSERT_EQ(session.state(), GuestSessionState::Faulted);
+    EXPECT_EQ(session.snapshot().recovery, protocol::GuestRecoveryKind::Restart);
+    EXPECT_EQ(protocol::recovery_for(session.snapshot()).summary,
+              "Restart the instance");
+}
+
+TEST(GuestSession, RunningAndClosedSessionsHaveNoRecovery) {
+    GuestSession running = started_session();
+    EXPECT_FALSE(protocol::recovery_for(running.snapshot()).needed());
+
+    running.close(300);
+    EXPECT_EQ(running.snapshot().recovery, protocol::GuestRecoveryKind::None);
+    EXPECT_FALSE(protocol::recovery_for(running.snapshot()).needed());
 }

@@ -1,7 +1,8 @@
 # Guest control protocol v1
 
-**Status:** schema and host-side codec implemented; no guest agent exists yet.
-This document is the contract the guest agent must implement.
+**Status:** schema, host-side codec, session state machine and byte-stream binder
+implemented; no guest agent exists yet. This document is the contract the guest
+agent must implement.
 
 The channel carries lifecycle and health information between the VelDroid host
 service and the Android guest. Input injection will be added in a later version
@@ -188,6 +189,30 @@ for (const auto& message : decoder.drain(report)) {
 }
 ```
 
+`GuestChannel` in `protocol/guest_channel.hpp` is the integration point the
+service should use instead of wiring the two pieces by hand:
+
+```cpp
+protocol::GuestChannel channel;
+channel.open(now_ms);                 // clears any partial frame
+channel.receive(bytes_from_guest, now_ms);
+channel.tick(now_ms);
+
+if (channel.session().terminal()) {
+    const auto recovery =
+        protocol::recovery_for(channel.session().snapshot());
+}
+
+// If the OS transport cannot be opened or read:
+channel.fail_connection(now_ms, "named pipe open failed");
+```
+
+The channel applies decoded messages in arrival order and merges framing errors
+into one report. A zero or oversized frame length clears the stream and moves the
+session to `connection_failed`, because the frame boundary is no longer
+trustworthy; malformed JSON and semantically invalid messages are skipped while
+the next frame is still decoded.
+
 ## Host session state machine
 
 `protocol/guest_session.hpp` turns validated messages into a boot state. It is
@@ -198,6 +223,7 @@ idle → awaiting_hello → booting → ready
                           │  └────→ shutting_down
                           ├──────→ faulted
                           └──────→ hung
+idle or any non-terminal → connection_failed (transport error)
 any non-idle → closed (host close)
 ```
 
@@ -208,15 +234,22 @@ any non-idle → closed (host close)
 | `booting` | Valid `hello`, or `boot_state:booting`. | ready timeout |
 | `ready` | `boot_state:ready`. | none |
 | `shutting_down` | `boot_state:shutting_down`. | shutdown timeout |
-| `faulted` | `boot_state:faulted`, or any invalid message. | none |
+| `faulted` | `boot_state:faulted`, or an invalid message passed directly to `GuestSession` (the byte decoder normally drops invalid frames first). | none |
 | `hung` | A deadline expired. | none |
+| `connection_failed` | The byte transport could not be opened, or failed. | none |
 | `closed` | Host called `close()`, or the process ended. | none |
 
 Rules enforced by the class:
 
-- `faulted`, `hung` and `closed` are terminal. Only `open()` recovers.
+- `faulted`, `hung`, `connection_failed` and `closed` are terminal. Only `open()`
+  recovers.
+- `connection_failed` is distinct from `hung` and `faulted`: nothing was decoded
+  from the guest, or the byte stream was lost. It is diagnosed from transport
+  errors, not inferred from a quiet channel.
 - A message before `hello` is ignored **without** consuming its sequence, so a
   late but valid handshake still succeeds.
+- A message that arrives after a terminal state is ignored without re-validating
+  it, so it cannot rewrite the terminal reason.
 - Sequence numbers must strictly increase. Reused or older ones are ignored and
   warned about; they are not treated as a fault, because a duplicate is not
   proof of malice.
@@ -234,6 +267,23 @@ Rules enforced by the class:
 `hung` is deliberately distinct from `faulted`: a hang means the host stopped
 hearing from the guest, while a fault is something the guest reported. The UI must
 not collapse them into one message, because the recovery advice differs.
+
+### Recovery advice
+
+`recovery_for(snapshot)` returns a `GuestRecovery` with a stable `kind`, a short
+`summary` and a `detail` that includes the recorded reason. It is advice only:
+the session never stops, restarts or reconfigures anything.
+
+| Terminal cause | Kind | Suggested action |
+| --- | --- | --- |
+| `connection_failed` | `reconnect` | Check that the emulator is running and the guest channel is configured, then reconnect. |
+| `hung` before `hello` | `reconnect` | Reopen the channel; no handshake ever arrived. |
+| `hung` during boot, or `faulted` | `restart` | Stop and start the instance; open diagnostics if it repeats. |
+| `hung` during shutdown | `force_stop` | Force stop the instance. |
+| `closed` | `none` | Nothing; the user or service closed it. |
+
+The UI is not built yet, so these summaries are only exercised by tests. No
+automated action is attached to them.
 
 ## Guest agent checklist
 
@@ -263,5 +313,11 @@ the rule that invalid messages are never delivered to consumers.
 
 `tests/test_guest_session.cpp` covers the state machine above with a fake clock:
 handshake deadline, boot deadline, ready, reboot counting, shutdown timeout,
-terminals, duplicate/stale sequences, invalid messages, reopen, and clock
-regressions.
+terminals, connection failure, recovery advice, duplicate/stale sequences,
+invalid messages, reopen, and clock regressions.
+
+`tests/test_guest_channel.cpp` covers the byte-stream binder: split and
+coalesced frames, ordered delivery, malformed JSON followed by a valid frame,
+semantically invalid frames that do not fault the session, zero/oversized frame
+lengths that end the session as `connection_failed`, bytes before open or after a
+terminal state, reconnect advice, and deadlines driven through `tick()`.

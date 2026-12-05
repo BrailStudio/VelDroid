@@ -22,6 +22,7 @@ qt_add_qml_module(
         qml/Theme.qml
         qml/SetupWizard.qml
         qml/components/Card.qml
+        qml/components/FpsOverlay.qml
         qml/components/NavButton.qml
         qml/components/StatTile.qml
         qml/pages/HomePage.qml

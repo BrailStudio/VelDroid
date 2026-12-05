@@ -67,8 +67,13 @@ The exporter always writes the canonical `keys` object form.
 
 - Single characters are uppercase: `W`, `A`, `R`, `1`.
 - Named keys are uppercase words: `SPACE`, `SHIFT`, `CTRL`, `ALT`, `TAB`,
-  `ENTER`, `ESC`, `F1`–`F12`.
-- Mouse buttons: `MOUSE_LEFT`, `MOUSE_RIGHT`, `MOUSE_MIDDLE`.
+  `ENTER`, `ESC`, `BACKSPACE`, `CAPSLOCK`, `INSERT`, `DELETE`, `HOME`, `END`,
+  `PAGEUP`, `PAGEDOWN`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `F1`-`F24`.
+- Numpad keys are distinct: `NUMPAD0`-`NUMPAD9`, `NUMPAD_ADD`, `NUMPAD_SUBTRACT`,
+  `NUMPAD_MULTIPLY`, `NUMPAD_DIVIDE`, `NUMPAD_DECIMAL`, `NUMPAD_SEPARATOR`.
+- Locks: `NUMLOCK`, `SCROLLLOCK`.
+- Mouse buttons: `MOUSE_LEFT`, `MOUSE_RIGHT`, `MOUSE_MIDDLE`, `MOUSE_X1`,
+  `MOUSE_X2`.
 - Mouse wheel: `WHEEL_UP`, `WHEEL_DOWN`.
 
 The Windows input layer maps these names to virtual-key codes; the schema itself

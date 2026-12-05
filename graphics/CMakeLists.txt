@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.24)
 veldroid_add_library(
     veldroid_graphics
     SOURCES
+        src/fps_meter.cpp
         src/renderer_manager.cpp
 )
 

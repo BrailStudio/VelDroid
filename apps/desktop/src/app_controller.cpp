@@ -5,6 +5,7 @@
 #include "veldroid/graphics/renderer_manager.hpp"
 
 #include <QStringList>
+#include <QTimer>
 
 #include <cstdint>
 
@@ -34,7 +35,8 @@ QString preset_label(veldroid::core::PerformancePreset preset) {
 
 } // namespace
 
-AppController::AppController(QObject* parent) : QObject(parent) {
+AppController::AppController(QObject* parent)
+    : QObject(parent), started_(std::chrono::steady_clock::now()) {
     auto probe = veldroid::core::make_platform_hardware_probe();
     hardware_ = probe->probe();
     recommendation_ = veldroid::core::recommend(hardware_);
@@ -46,6 +48,11 @@ AppController::AppController(QObject* parent) : QObject(parent) {
     accelerationLabel_ = hardware_.virtualization.whpx_available
                              ? QStringLiteral("WHPX (hardware CPU acceleration)")
                              : QStringLiteral("TCG (software emulation)");
+
+    fps_timer_ = new QTimer(this);
+    fps_timer_->setInterval(500);
+    connect(fps_timer_, &QTimer::timeout, this, &AppController::refreshFps);
+    fps_timer_->start();
 }
 
 QVariantMap AppController::hardware() const {
@@ -101,4 +108,38 @@ QString AppController::hardwareSummary() const {
 
 QString AppController::version() const {
     return QString::fromUtf8(veldroid::kVersionString);
+}
+
+bool AppController::fpsMeasured() const {
+    return fps_sample_.measured;
+}
+
+double AppController::fps() const {
+    return fps_sample_.fps;
+}
+
+QString AppController::fpsLabel() const {
+    if (!fps_sample_.measured) {
+        return QStringLiteral("FPS --");
+    }
+    return QStringLiteral("FPS %1").arg(QString::number(fps_sample_.fps, 'f', 0));
+}
+
+void AppController::recordFrame() {
+    fps_meter_.record_frame(elapsed_ms());
+}
+
+void AppController::refreshFps() {
+    const QString before = fpsLabel();
+    fps_sample_ = fps_meter_.sample(elapsed_ms());
+    if (fpsLabel() != before) {
+        emit fpsChanged();
+    }
+}
+
+std::uint64_t AppController::elapsed_ms() const {
+    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                             std::chrono::steady_clock::now() - started_)
+                             .count();
+    return elapsed < 0 ? 0U : static_cast<std::uint64_t>(elapsed);
 }

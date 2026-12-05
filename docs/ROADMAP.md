@@ -117,3 +117,14 @@ data-loss defects.
    controls to bounded, timestamped `TouchEvent` samples with injected time
    (docs/input-mapping.md). Unit tested only; there is still no guest transport,
    so in-game behaviour and latency remain unmeasured.
+10. ~~Add focus-safe input capture policy~~ — `InputCaptureManager` refuses
+    capture while unfocused, never restores it automatically, releases every held
+    key on focus loss/shortcut/host release and detects an exact-modifier
+    `Ctrl+Alt+Esc` shortcut. `Win32RawInput` registers raw keyboard/mouse without
+    input sinks, hooks or legacy suppression, and restores cursor clipping on
+    release (docs/input-capture.md). Compiles on Windows; OS-level delivery still
+    needs the manual test in issue #14.
+11. ~~Show a frame-rate overlay~~ — `FpsMeter` computes a rolling one-second rate
+    from presented-frame timestamps with injected time, and the QML shell draws a
+    bottom-right `FPS 60` / `FPS --` pill (docs/fps-counter.md). No renderer calls
+    `recordFrame()` yet, so the overlay honestly stays unmeasured.

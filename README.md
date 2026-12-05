@@ -30,8 +30,8 @@ stack, input system and Android guest can evolve independently.
 | Repository layout, build system, CI | Done |
 | `core`: config model + validation, atomic config store, hardware probe, profile advisor, structured logging + diagnostics | Implemented, unit tested |
 | `virtualization`: QEMU command planning + accelerator selection + job-object process containment | Implemented, unit tested |
-| `graphics`: renderer catalog/selection with honest labels | Implemented, unit tested |
-| `gaming`: keymap model, import/export, validation, input state tracker | Implemented, unit tested |
+| `graphics`: renderer catalog/selection with honest labels, presented-frame FPS meter | Implemented, unit tested |
+| `gaming`: keymap model, import/export, validation, input state tracker, focus-safe capture policy | Implemented, unit tested |
 | `protocol`: guest control-channel framing, message validation and boot-session state machine | Implemented, unit tested |
 | `apps/desktop`: Qt 6 Quick shell, dark theme, five pages | Scaffolded |
 | `tools/benchmark`: validated, comparable benchmark records | Implemented, unit tested |
@@ -88,6 +88,8 @@ cmake --build --preset desktop
 - `docs/PRD.md` — product requirements document
 - `docs/keymapping-format.md` — keymap profile schema v1
 - `docs/input-mapping.md` — touch mapping conventions and untested guest transport
+- `docs/input-capture.md` — Raw Input, focus safety, release shortcut and stuck-key rules
+- `docs/fps-counter.md` — bottom-right frame-rate overlay and its measurement rules
 - `docs/adr/` — architecture decision records
 - `docs/LICENSING.md` — component licensing status (incomplete on purpose)
 - `SECURITY.md` — vulnerability reporting and security posture

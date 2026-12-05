@@ -267,4 +267,13 @@ ApplicationWindow {
     SetupWizard {
         id: wizard
     }
+
+    FpsOverlay {
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: 20
+        anchors.bottomMargin: 20
+        measured: App.fpsMeasured
+        fps: App.fps
+    }
 }

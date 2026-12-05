@@ -17,9 +17,11 @@ add_executable(
     test_config_store.cpp
     test_diagnostics.cpp
     test_file_lock.cpp
+    test_fps_meter.cpp
     test_game_profile.cpp
     test_guest_channel.cpp
     test_guest_session.cpp
+    test_input_capture.cpp
     test_input_state.cpp
     test_instance_config.cpp
     test_keymap_profile.cpp

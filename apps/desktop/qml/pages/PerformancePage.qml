@@ -129,8 +129,9 @@ Item {
             StatTile {
                 Layout.fillWidth: true
                 title: "Guest FPS"
-                value: "Not measured"
-                hint: "Requires a running instance"
+                value: App.fpsMeasured ? Math.round(App.fps) + " FPS" : "Not measured"
+                hint: App.fpsMeasured ? "Presented frames over the last second"
+                                      : "Requires a running instance"
             }
 
             StatTile {

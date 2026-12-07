@@ -13,6 +13,9 @@ namespace veldroid::packages {
 namespace {
 
 constexpr std::string_view kManifestEntry = "AndroidManifest.xml";
+/// Real manifests are far smaller. The cap keeps a hostile compressed entry
+/// from forcing a large allocation before parsing starts.
+constexpr std::size_t kMaxManifestBytes = 8U * 1024U * 1024U;
 
 struct AbiEntry {
     std::string_view directory;
@@ -177,6 +180,33 @@ std::string lowercase_extension(const std::filesystem::path& path) {
     return extension;
 }
 
+/// Fills `inspection.manifest` from the archive when possible. A manifest that
+/// cannot be read or parsed is reported as a warning instead of failing the
+/// whole inspection, because the ABI verdict stays valid without it.
+void read_manifest(ApkInspection& inspection, const std::filesystem::path& path) {
+    const ZipEntryData entry = read_zip_entry(path, kManifestEntry, kMaxManifestBytes);
+    if (!entry.ok) {
+        inspection.warnings.push_back("AndroidManifest.xml was not read: " + entry.error);
+        return;
+    }
+
+    ManifestParseResult parsed = parse_android_manifest(entry.bytes);
+    for (const auto& warning : parsed.warnings) {
+        inspection.warnings.push_back("AndroidManifest.xml: " + warning);
+    }
+    if (!parsed.ok) {
+        inspection.warnings.push_back("AndroidManifest.xml was not parsed: " + parsed.error);
+        return;
+    }
+
+    if (!parsed.manifest.split.empty()) {
+        inspection.warnings.push_back(
+            "This APK is split part '" + parsed.manifest.split +
+            "'. It needs its base APK and sibling split parts to be installed.");
+    }
+    inspection.manifest = std::move(parsed.manifest);
+}
+
 } // namespace
 
 std::string to_string(ApkAbi abi) {
@@ -251,7 +281,12 @@ ApkInspection inspect_apk_file(const std::filesystem::path& path) {
     for (const auto& entry : directory.entries) {
         names.push_back(entry.name);
     }
-    return inspect_apk_entries(path.filename().string(), names);
+
+    ApkInspection inspection = inspect_apk_entries(path.filename().string(), names);
+    if (inspection.ok) {
+        read_manifest(inspection, path);
+    }
+    return inspection;
 }
 
 ApkInspection inspect_apk_bundle(std::string_view file_name,

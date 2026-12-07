@@ -17,6 +17,7 @@ until every row below is closed.
 | ANGLE | BSD-3-Clause | Attribution required |
 | gfxstream | Apache-2.0 | Notice file required |
 | Google Play / GMS | Proprietary | **Not bundled, not supported** |
+| zlib | zlib license (permissive) | 1.3.1, downloaded at configure time; retain the notice |
 | ARM translation | Varies; often proprietary | Must be legally redistributable |
 | WiX Toolset (installer) | MS-RL / MIT depending on version | Review at M7 |
 

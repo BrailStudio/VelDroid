@@ -8,6 +8,6 @@ veldroid_add_library(
         src/zip_archive.cpp
 )
 
-target_link_libraries(veldroid_packages PUBLIC veldroid_core)
+target_link_libraries(veldroid_packages PUBLIC veldroid_core veldroid_zlib)
 
 add_library(VelDroid::Packages ALIAS veldroid_packages)

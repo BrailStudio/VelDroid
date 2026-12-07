@@ -54,7 +54,7 @@ claim that every component exists.
 | `veldroid_graphics` | Renderer catalog, selection, honest labels | yes |
 | `veldroid_gaming` | Keymap schema, validation, conflicts, input state | yes |
 | `veldroid_protocol` | Guest control-channel framing, envelopes, payload validation | yes |
-| `veldroid_packages` | ZIP central-directory reading, APK ABI inspection, binary manifest parsing | yes |
+| `veldroid_packages` | ZIP reading and decompression, APK ABI inspection, binary manifest parsing | yes |
 | `apps/desktop` | Qt Quick shell | manual |
 
 ## Launch sequence (target)

@@ -11,8 +11,10 @@
 | Qt | 6.5+ | Desktop shell only |
 | Ninja | optional | Used by the presets |
 
-`FetchContent` downloads nlohmann/json and GoogleTest on first configure. A
-network connection is required once; subsequent builds reuse `build/_deps`.
+`FetchContent` downloads nlohmann/json and GoogleTest on first configure. zlib
+1.3.1 is downloaded from `zlib.net` as a release tarball and checked against a
+recorded SHA-256. A network connection is required once; subsequent builds reuse
+`build/_deps`.
 
 No dependency is installed system-wide. QEMU, the Android image and graphics
 bridges are **not** part of this build yet.

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "veldroid/packages/android_manifest.hpp"
+
 #include <cstddef>
 #include <filesystem>
 #include <optional>
@@ -49,6 +51,10 @@ struct ApkInspection {
     ApkVerdict verdict = ApkVerdict::Invalid;
     /// One or two sentences for the install dialog. Never claims compatibility.
     std::string explanation;
+    /// Metadata from `AndroidManifest.xml`. Only `inspect_apk_file()` can fill
+    /// it, because entry lists carry no payload. Absent when the manifest could
+    /// not be decompressed or parsed; `warnings` then explains why.
+    std::optional<ManifestInfo> manifest;
     std::vector<std::string> warnings;
 };
 
@@ -62,7 +68,10 @@ struct ApkInspection {
 
 /// Reads the central directory and inspects it. `.apk` only; Android bundlesets
 /// (`.apks`) and XAPKs are rejected with an explanation because they need the
-/// documented split flow rather than a single-file install.
+/// documented split flow rather than a single-file install. When
+/// `AndroidManifest.xml` can be decompressed and parsed, its metadata is
+/// attached to `manifest`; otherwise the ABI verdict still stands and
+/// `warnings` explains the gap.
 [[nodiscard]] ApkInspection inspect_apk_file(const std::filesystem::path& path);
 
 /// Combines the entry lists of a base APK and its split parts. Native ABIs are

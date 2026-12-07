@@ -49,6 +49,7 @@ virtualization      QEMU command planning, WHPX/TCG accelerator selection, proce
 graphics            Renderer catalog and selection (honest capability labels)
 gaming              Keymapping model, input state machine, game profiles
 protocol            Host-guest control channel framing and message schemas
+packages            ZIP/APK inspection and Android binary manifest parsing
 integration         File sharing, clipboard, audio, networking, USB (planned)
 android             Guest image build and guest service notes (planned)
 installer           WiX packaging (planned)
@@ -59,8 +60,8 @@ docs                Architecture, ADRs, roadmap, formats
 
 ## Build
 
-Developer builds require CMake 3.24+, a C++20 compiler and network access for
-`FetchContent` dependencies. See `docs/BUILDING.md`.
+Developer builds require CMake 3.24+, a C++20 compiler and network access to
+download dependencies. See `docs/BUILDING.md`.
 
 ```powershell
 cmake --preset dev

@@ -1,10 +1,12 @@
 #pragma once
 
 #include <gtest/gtest.h>
+#include <zlib.h>
 
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <stdexcept>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -15,6 +17,10 @@ namespace veldroid::test {
 struct ZipFixtureEntry {
     std::string name;
     std::uint32_t uncompressed_size = 0;
+    std::vector<std::uint8_t> data;
+    bool deflate = false;
+    /// Written as-is when non-zero. Used to plant unsupported methods.
+    std::uint16_t method = 0;
 };
 
 inline void append_u16(std::vector<std::uint8_t>& out, std::uint16_t value) {
@@ -29,28 +35,82 @@ inline void append_u32(std::vector<std::uint8_t>& out, std::uint32_t value) {
     out.push_back(static_cast<std::uint8_t>((value >> 24U) & 0xFFU));
 }
 
-/// Builds a minimal, stored (uncompressed) ZIP archive with no payload bytes.
-/// The central directory is real, so the parser under test reads it exactly the
-/// way it would read a product APK.
+inline std::vector<std::uint8_t> deflate_raw(const std::vector<std::uint8_t>& input) {
+    z_stream stream{};
+    if (deflateInit2(&stream, Z_BEST_COMPRESSION, Z_DEFLATED, -MAX_WBITS, 8,
+                     Z_DEFAULT_STRATEGY) != Z_OK) {
+        throw std::runtime_error("zlib deflate initialization failed");
+    }
+
+    std::vector<std::uint8_t> output(
+        static_cast<std::size_t>(compressBound(static_cast<uLong>(input.size()))));
+    stream.next_in = input.empty() ? nullptr : const_cast<Bytef*>(input.data());
+    stream.avail_in = static_cast<uInt>(input.size());
+    stream.next_out = output.data();
+    stream.avail_out = static_cast<uInt>(output.size());
+
+    const int status = deflate(&stream, Z_FINISH);
+    if (status != Z_STREAM_END) {
+        deflateEnd(&stream);
+        throw std::runtime_error("zlib deflate failed");
+    }
+    output.resize(static_cast<std::size_t>(stream.total_out));
+    deflateEnd(&stream);
+    return output;
+}
+
+/// Builds a minimal ZIP archive. Entries without payload bytes keep the declared
+/// size but write no data, which is enough for central-directory tests.
 inline std::vector<std::uint8_t> build_zip(const std::vector<ZipFixtureEntry>& entries) {
     std::vector<std::uint8_t> out;
     std::vector<std::uint32_t> local_offsets;
+    std::vector<std::uint32_t> compressed_sizes;
+    std::vector<std::uint32_t> uncompressed_sizes;
+    std::vector<std::uint16_t> methods;
+    std::vector<std::vector<std::uint8_t>> payloads;
     local_offsets.reserve(entries.size());
+    compressed_sizes.reserve(entries.size());
+    uncompressed_sizes.reserve(entries.size());
+    methods.reserve(entries.size());
+    payloads.reserve(entries.size());
 
     for (const auto& entry : entries) {
+        std::vector<std::uint8_t> payload;
+        std::uint32_t uncompressed = entry.uncompressed_size;
+        std::uint16_t method = entry.method;
+        if (!entry.data.empty()) {
+            uncompressed = static_cast<std::uint32_t>(entry.data.size());
+            if (entry.deflate) {
+                payload = deflate_raw(entry.data);
+                if (method == 0) {
+                    method = 8;
+                }
+            } else {
+                payload = entry.data;
+            }
+        }
+        compressed_sizes.push_back(static_cast<std::uint32_t>(payload.size()));
+        uncompressed_sizes.push_back(uncompressed);
+        methods.push_back(method);
+        payloads.push_back(std::move(payload));
+    }
+
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        const auto& entry = entries[index];
         local_offsets.push_back(static_cast<std::uint32_t>(out.size()));
         append_u32(out, 0x04034B50U);
         append_u16(out, 20);
         append_u16(out, 0);
-        append_u16(out, 0);
+        append_u16(out, methods[index]);
         append_u16(out, 0);
         append_u16(out, 0);
         append_u32(out, 0);
-        append_u32(out, 0);
-        append_u32(out, entry.uncompressed_size);
+        append_u32(out, compressed_sizes[index]);
+        append_u32(out, uncompressed_sizes[index]);
         append_u16(out, static_cast<std::uint16_t>(entry.name.size()));
         append_u16(out, 0);
         out.insert(out.end(), entry.name.begin(), entry.name.end());
+        out.insert(out.end(), payloads[index].begin(), payloads[index].end());
     }
 
     const auto directory_offset = static_cast<std::uint32_t>(out.size());
@@ -60,12 +120,12 @@ inline std::vector<std::uint8_t> build_zip(const std::vector<ZipFixtureEntry>& e
         append_u16(out, 20);
         append_u16(out, 20);
         append_u16(out, 0);
-        append_u16(out, 0);
+        append_u16(out, methods[index]);
         append_u16(out, 0);
         append_u16(out, 0);
         append_u32(out, 0);
-        append_u32(out, 0);
-        append_u32(out, entry.uncompressed_size);
+        append_u32(out, compressed_sizes[index]);
+        append_u32(out, uncompressed_sizes[index]);
         append_u16(out, static_cast<std::uint16_t>(entry.name.size()));
         append_u16(out, 0);
         append_u16(out, 0);

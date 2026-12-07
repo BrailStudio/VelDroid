@@ -150,3 +150,99 @@ TEST(ZipArchive, RejectsNamesContainingNulBytes) {
     EXPECT_FALSE(directory.ok);
     EXPECT_NE(directory.error.find("NUL"), std::string::npos);
 }
+
+TEST(ZipArchive, ReadsStoredEntryData) {
+    const std::vector<std::uint8_t> payload = {'h', 'e', 'l', 'l', 'o'};
+    const TemporaryFile file("veldroid_zip_stored.zip",
+                             build_zip({{"hello.txt", 0, payload}}));
+    const auto entry = packages::read_zip_entry(file.path(), "hello.txt", 1024);
+
+    ASSERT_TRUE(entry.ok) << entry.error;
+    EXPECT_EQ(entry.bytes, payload);
+}
+
+TEST(ZipArchive, InflatesDeflatedEntryData) {
+    std::vector<std::uint8_t> payload(4096);
+    for (std::size_t index = 0; index < payload.size(); ++index) {
+        payload[index] = static_cast<std::uint8_t>(index * 31U + 7U);
+    }
+    const TemporaryFile file("veldroid_zip_deflated.zip",
+                             build_zip({{"classes.dex", 0, payload, true}}));
+    const auto entry = packages::read_zip_entry(file.path(), "classes.dex", 8192);
+
+    ASSERT_TRUE(entry.ok) << entry.error;
+    EXPECT_EQ(entry.bytes, payload);
+}
+
+TEST(ZipArchive, ReadsEmptyEntries) {
+    const TemporaryFile file("veldroid_zip_emptyentry.zip",
+                             build_zip({{"empty.txt", 0, {}}}));
+    const auto entry = packages::read_zip_entry(file.path(), "empty.txt", 1024);
+
+    ASSERT_TRUE(entry.ok) << entry.error;
+    EXPECT_TRUE(entry.bytes.empty());
+}
+
+TEST(ZipArchive, RejectsEntriesThatAreNotInTheArchive) {
+    const TemporaryFile file("veldroid_zip_nomatch.zip", build_zip(sample_entries()));
+    const auto entry = packages::read_zip_entry(file.path(), "assets/missing.bin", 1024);
+
+    EXPECT_FALSE(entry.ok);
+    EXPECT_NE(entry.error.find("does not contain"), std::string::npos);
+}
+
+TEST(ZipArchive, DoesNotReturnDirectoryEntries) {
+    const TemporaryFile file("veldroid_zip_dir.zip", build_zip(sample_entries()));
+    const auto entry = packages::read_zip_entry(file.path(), "assets/", 1024);
+
+    EXPECT_FALSE(entry.ok);
+    EXPECT_NE(entry.error.find("does not contain"), std::string::npos);
+}
+
+TEST(ZipArchive, RejectsUnsupportedCompressionMethods) {
+    ZipFixtureEntry entry{"game.so", 0, {1, 2, 3}};
+    entry.method = 12;
+    const TemporaryFile file("veldroid_zip_method.zip", build_zip({entry}));
+    const auto data = packages::read_zip_entry(file.path(), "game.so", 1024);
+
+    EXPECT_FALSE(data.ok);
+    EXPECT_NE(data.error.find("unsupported compression method 12"), std::string::npos);
+}
+
+TEST(ZipArchive, RejectsEntriesLargerThanTheLimit) {
+    const std::vector<std::uint8_t> payload(64 * 1024, 0x5AU);
+    const TemporaryFile file("veldroid_zip_big.zip",
+                             build_zip({{"assets/big.bin", 0, payload, true}}));
+    const auto data = packages::read_zip_entry(file.path(), "assets/big.bin", 1024);
+
+    EXPECT_FALSE(data.ok);
+    EXPECT_NE(data.error.find("more than the allowed size"), std::string::npos);
+}
+
+TEST(ZipArchive, RejectsStoredEntriesWithDisagreeingSizes) {
+    const TemporaryFile file("veldroid_zip_sizes.zip",
+                             build_zip({{"AndroidManifest.xml", 512}}));
+    const auto data = packages::read_zip_entry(file.path(), "AndroidManifest.xml", 4096);
+
+    EXPECT_FALSE(data.ok);
+    EXPECT_NE(data.error.find("sizes disagree"), std::string::npos);
+}
+
+TEST(ZipArchive, RejectsCorruptDeflateStreams) {
+    ZipFixtureEntry entry{"broken.bin", 0, {0xDE, 0xAD, 0xBE, 0xEF}};
+    entry.method = 8;
+    const TemporaryFile file("veldroid_zip_baddeflate.zip", build_zip({entry}));
+    const auto data = packages::read_zip_entry(file.path(), "broken.bin", 1024);
+
+    EXPECT_FALSE(data.ok);
+    EXPECT_NE(data.error.find("deflate"), std::string::npos);
+}
+
+TEST(ZipArchive, EntryReadsFailWhenTheArchiveIsMissing) {
+    const auto data = packages::read_zip_entry(
+        std::filesystem::path(::testing::TempDir()) / "veldroid_zip_absent_a71.zip",
+        "AndroidManifest.xml", 1024);
+
+    EXPECT_FALSE(data.ok);
+    EXPECT_NE(data.error.find("Cannot open"), std::string::npos);
+}

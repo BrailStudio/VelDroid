@@ -142,11 +142,17 @@ data-loss defects.
     explicit "no ARM translation" explanation, 32-bit x86 is not treated as
     native, and `.apks`/`.xapk` files point at the split flow
     (docs/apk-install.md). Unit tested; there is still no adb transport,
-    progress, cancellation, manifest parsing or UI.
+    progress, cancellation or UI.
 14. ~~Read package metadata from Android binary XML~~ —
     `parse_android_manifest` parses UTF-8 and UTF-16 string pools, bounds checks
     every chunk and index, resolves `android:` attributes by name or resource ID,
     and returns the package name, version code/name, `<uses-sdk>` levels or
     codenames and split name (docs/apk-install.md). Unit tested with synthetic
-    documents; it is not connected to APK payload extraction yet, because
-    `AndroidManifest.xml` is normally deflated.
+    documents.
+15. ~~Decompress APK entries so the manifest can be read~~ — `read_zip_entry`
+    reads stored and deflated entries through zlib 1.3.1 with a caller-supplied
+    output cap, and `inspect_apk_file` attaches `ManifestInfo` when
+    `AndroidManifest.xml` parses. A manifest that cannot be read degrades to an
+    ABI-only result plus a warning. Unit tested with synthetic archives;
+    signature verification, resource-reference resolution and the install
+    transport are still missing.

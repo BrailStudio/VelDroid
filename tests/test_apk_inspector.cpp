@@ -1,3 +1,4 @@
+#include "support/axml_builder.hpp"
 #include "support/zip_builder.hpp"
 
 #include "veldroid/packages/apk_inspector.hpp"
@@ -8,17 +9,46 @@
 #include <initializer_list>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace packages = veldroid::packages;
 using packages::ApkAbi;
 using packages::ApkInspection;
 using packages::ApkVerdict;
+using veldroid::test::AxmlElement;
 using veldroid::test::TemporaryFile;
 using veldroid::test::ZipFixtureEntry;
+using veldroid::test::build_axml;
 using veldroid::test::build_zip;
+using veldroid::test::int_attribute;
+using veldroid::test::string_attribute;
 
 namespace {
+
+constexpr const char* kAndroid = "http://schemas.android.com/apk/res/android";
+
+AxmlElement manifest_element(std::string package_name, int version_code,
+                             std::string version_name, int min_sdk, int target_sdk) {
+    AxmlElement manifest;
+    manifest.name = "manifest";
+    manifest.attributes = {
+        string_attribute("", "package", std::move(package_name)),
+        int_attribute(kAndroid, "versionCode", version_code, packages::kAndroidAttrVersionCode),
+        string_attribute(kAndroid, "versionName", std::move(version_name),
+                         packages::kAndroidAttrVersionName),
+    };
+
+    AxmlElement sdk;
+    sdk.name = "uses-sdk";
+    sdk.attributes = {
+        int_attribute(kAndroid, "minSdkVersion", min_sdk, packages::kAndroidAttrMinSdkVersion),
+        int_attribute(kAndroid, "targetSdkVersion", target_sdk,
+                      packages::kAndroidAttrTargetSdkVersion),
+    };
+    manifest.children.push_back(std::move(sdk));
+    return manifest;
+}
 
 std::vector<std::string> apk_entries(std::initializer_list<std::string> extra = {}) {
     std::vector<std::string> names = {"AndroidManifest.xml", "classes.dex"};
@@ -262,4 +292,81 @@ TEST(ApkInspector, AbiNamesRoundTrip) {
     }
     EXPECT_FALSE(packages::apk_abi_from_directory("arm64").has_value());
     EXPECT_FALSE(packages::apk_abi_from_directory("").has_value());
+}
+
+TEST(ApkInspector, EntryListInspectionHasNoManifestPayload) {
+    const auto inspection = packages::inspect_apk_entries("game.apk", apk_entries());
+
+    ASSERT_TRUE(inspection.ok) << inspection.error;
+    EXPECT_FALSE(inspection.manifest.has_value());
+    EXPECT_TRUE(inspection.warnings.empty());
+}
+
+TEST(ApkInspector, ReadsManifestMetadataFromADeflatedEntry) {
+    const TemporaryFile file(
+        "veldroid_manifest_deflated.apk",
+        build_zip({{"AndroidManifest.xml", 0,
+                    build_axml(manifest_element("com.example.game", 42, "1.2.3", 24, 35)), true},
+                   {"classes.dex", 0, {0x64, 0x65, 0x78}, true}}));
+    const auto inspection = packages::inspect_apk_file(file.path());
+
+    ASSERT_TRUE(inspection.ok) << inspection.error;
+    ASSERT_TRUE(inspection.manifest.has_value());
+    EXPECT_EQ(inspection.manifest->package_name, "com.example.game");
+    ASSERT_TRUE(inspection.manifest->version_code.has_value());
+    EXPECT_EQ(*inspection.manifest->version_code, 42);
+    EXPECT_EQ(inspection.manifest->version_name, "1.2.3");
+    ASSERT_TRUE(inspection.manifest->min_sdk.api_level.has_value());
+    EXPECT_EQ(*inspection.manifest->min_sdk.api_level, 24);
+    ASSERT_TRUE(inspection.manifest->target_sdk.api_level.has_value());
+    EXPECT_EQ(*inspection.manifest->target_sdk.api_level, 35);
+    EXPECT_TRUE(inspection.manifest->split.empty());
+    EXPECT_EQ(inspection.verdict, ApkVerdict::PureJava);
+    EXPECT_TRUE(inspection.warnings.empty());
+}
+
+TEST(ApkInspector, ReadsManifestMetadataFromAStoredEntry) {
+    const TemporaryFile file(
+        "veldroid_manifest_stored.apk",
+        build_zip({{"AndroidManifest.xml", 0,
+                    build_axml(manifest_element("com.example.stored", 7, "0.7", 26, 34))},
+                   {"lib/x86_64/libgame.so", 0, {0x7F, 0x45, 0x4C, 0x46}}}));
+    const auto inspection = packages::inspect_apk_file(file.path());
+
+    ASSERT_TRUE(inspection.ok) << inspection.error;
+    ASSERT_TRUE(inspection.manifest.has_value());
+    EXPECT_EQ(inspection.manifest->package_name, "com.example.stored");
+    ASSERT_TRUE(inspection.manifest->version_code.has_value());
+    EXPECT_EQ(*inspection.manifest->version_code, 7);
+    EXPECT_EQ(inspection.verdict, ApkVerdict::RunsNatively);
+    EXPECT_TRUE(inspection.warnings.empty());
+}
+
+TEST(ApkInspector, WarnsWhenTheManifestIsNotBinaryXml) {
+    const std::vector<std::uint8_t> plain_text = {'<', 'm', 'a', 'n', 'i', 'f', 'e', 's',
+                                                  't', '/', '>', '\n'};
+    const TemporaryFile file(
+        "veldroid_manifest_text.apk",
+        build_zip({{"AndroidManifest.xml", 0, plain_text},
+                   {"lib/x86_64/libgame.so", 0, {0x7F, 0x45, 0x4C, 0x46}}}));
+    const auto inspection = packages::inspect_apk_file(file.path());
+
+    ASSERT_TRUE(inspection.ok) << inspection.error;
+    EXPECT_FALSE(inspection.manifest.has_value());
+    EXPECT_EQ(inspection.verdict, ApkVerdict::RunsNatively);
+    EXPECT_TRUE(has_warning(inspection, "AndroidManifest.xml was not parsed"));
+}
+
+TEST(ApkInspector, WarnsAboutSplitApkParts) {
+    AxmlElement manifest = manifest_element("com.example.game", 42, "1.2.3", 24, 35);
+    manifest.attributes.push_back(string_attribute("", "split", "config.x86_64"));
+    const TemporaryFile file("veldroid_manifest_split.apk",
+                             build_zip({{"AndroidManifest.xml", 0, build_axml(manifest), true},
+                                        {"lib/x86_64/libgame.so", 0, {0x7F, 0x45, 0x4C, 0x46}}}));
+    const auto inspection = packages::inspect_apk_file(file.path());
+
+    ASSERT_TRUE(inspection.ok) << inspection.error;
+    ASSERT_TRUE(inspection.manifest.has_value());
+    EXPECT_EQ(inspection.manifest->split, "config.x86_64");
+    EXPECT_TRUE(has_warning(inspection, "split part 'config.x86_64'"));
 }

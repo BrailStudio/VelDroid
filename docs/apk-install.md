@@ -7,13 +7,20 @@ UI do not exist yet.
 
 ## What is implemented
 
-- `read_zip_directory()` reads only a ZIP central directory. File payloads are
-  never decompressed, extracted or executed. Malformed, truncated, ZIP64 and
-  oversized directories are rejected with an explanation.
+- `read_zip_directory()` reads only a ZIP central directory. Names and sizes are
+  exposed; entries are not extracted. Malformed, truncated, ZIP64 and oversized
+  directories are rejected with an explanation.
+- `read_zip_entry()` reads one entry, supporting stored and deflated data with a
+  caller-supplied output cap. The declared size is checked before decompression,
+  and the produced size must match the central directory.
 - `inspect_apk_file()` accepts `.apk` files, requires `AndroidManifest.xml` at
-  the archive root, and reports the native ABIs found under `lib/<abi>/`.
-- `inspect_apk_entries()` exposes the same inspection for callers that already
-  have entry names, which keeps the rules unit testable without a file.
+  the archive root, reports the native ABIs found under `lib/<abi>/`, and reads
+  the manifest through `read_zip_entry()`. The manifest metadata is attached to
+  `ApkInspection::manifest` when it can be decompressed and parsed; otherwise
+  the ABI verdict still stands and `warnings` explains the gap.
+- `inspect_apk_entries()` exposes the same ABI inspection for callers that
+  already have entry names, which keeps the rules unit testable without a file.
+  It cannot fill `manifest`, because entry names carry no payload.
 - `inspect_apk_bundle()` unions the entry lists of a base APK and its split
   parts. Split installs are a documented flow in the product, but only the
   inspection half is implemented here.
@@ -66,14 +73,17 @@ rather than assume.
 
 ## Limits
 
-- `AndroidManifest.xml` is parsed as binary XML by `parse_android_manifest()`,
-  but the APK reader does not extract entry payloads yet: the manifest is
-  normally deflated, so `inspect_apk_file()` still returns only ABI data. A
-  decompressor or a stored-manifest path is required before the installed-app
-  record can be filled from a real APK.
+- `AndroidManifest.xml` is read from deflated or stored entries, but a manifest
+  that fails to decompress or parse only produces a warning: the inspection
+  still returns an ABI verdict without package metadata. Do not show an empty
+  package name; show the warning instead.
+- Resource references (for example `versionName="@string/app_name"`) are not
+  resolved; they are reported as warnings and left empty.
 - APK signatures are not verified. Do not present an inspected package as
   trusted.
-- Compression payloads and local headers are not validated; a package that
-  passes inspection can still fail at install time.
+- Local headers are checked for signature and bounds, but entry names are not
+  compared with the central directory copies, and data descriptors are ignored.
+  A package that passes inspection can still fail at install time.
 - There is no adb transport, no progress, no cancellation and no rollback.
-- No APK size limit is enforced beyond the central-directory limit.
+- No APK size limit is enforced beyond the central-directory limit and the
+  8 MiB manifest cap.

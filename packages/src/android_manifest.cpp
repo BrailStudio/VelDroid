@@ -1,7 +1,7 @@
 #include "veldroid/packages/android_manifest.hpp"
 
-#include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -322,8 +322,8 @@ bool parse_start_element(std::span<const std::uint8_t> data, const Chunk& chunk,
         error = "An element declares too many attributes.";
         return false;
     }
-    if (attribute_count > 0 && attribute_size < 20) {
-        error = "An element declares an invalid attribute size.";
+    if (attribute_count > 0 && (attribute_start < 20 || attribute_size < 20)) {
+        error = "An element declares an invalid attribute offset or size.";
         return false;
     }
 

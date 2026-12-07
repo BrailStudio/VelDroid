@@ -71,15 +71,30 @@ inline std::vector<std::uint16_t> utf8_to_utf16(const std::string& text) {
                           0x3FU);
             length = 2;
         } else if ((first & 0xF0U) == 0xE0U && index + 2 < text.size()) {
-            code_point = (static_cast<std::uint32_t>(first & 0x0FU) << 12U) |
-                         ((static_cast<std::uint32_t>(text[index + 1]) & 0x3FU) << 6U) |
-                         (static_cast<std::uint32_t>(text[index + 2]) & 0x3FU);
+            code_point =
+                (static_cast<std::uint32_t>(first & 0x0FU) << 12U) |
+                ((static_cast<std::uint32_t>(
+                      static_cast<unsigned char>(text[index + 1])) &
+                  0x3FU)
+                 << 6U) |
+                (static_cast<std::uint32_t>(
+                     static_cast<unsigned char>(text[index + 2])) &
+                 0x3FU);
             length = 3;
         } else if ((first & 0xF8U) == 0xF0U && index + 3 < text.size()) {
-            code_point = (static_cast<std::uint32_t>(first & 0x07U) << 18U) |
-                         ((static_cast<std::uint32_t>(text[index + 1]) & 0x3FU) << 12U) |
-                         ((static_cast<std::uint32_t>(text[index + 2]) & 0x3FU) << 6U) |
-                         (static_cast<std::uint32_t>(text[index + 3]) & 0x3FU);
+            code_point =
+                (static_cast<std::uint32_t>(first & 0x07U) << 18U) |
+                ((static_cast<std::uint32_t>(
+                      static_cast<unsigned char>(text[index + 1])) &
+                  0x3FU)
+                 << 12U) |
+                ((static_cast<std::uint32_t>(
+                      static_cast<unsigned char>(text[index + 2])) &
+                  0x3FU)
+                 << 6U) |
+                (static_cast<std::uint32_t>(
+                     static_cast<unsigned char>(text[index + 3])) &
+                 0x3FU);
             length = 4;
         } else {
             code_point = 0xFFFDU;

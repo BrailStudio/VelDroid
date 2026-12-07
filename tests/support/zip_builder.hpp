@@ -21,6 +21,20 @@ struct ZipFixtureEntry {
     bool deflate = false;
     /// Written as-is when non-zero. Used to plant unsupported methods.
     std::uint16_t method = 0;
+
+    ZipFixtureEntry() = default;
+
+    ZipFixtureEntry(std::string entry_name, std::uint32_t size)
+        : name(std::move(entry_name)), uncompressed_size(size) {}
+
+    ZipFixtureEntry(std::string entry_name, std::uint32_t size,
+                    std::vector<std::uint8_t> payload, bool is_deflated = false,
+                    std::uint16_t compression_method = 0)
+        : name(std::move(entry_name)),
+          uncompressed_size(size),
+          data(std::move(payload)),
+          deflate(is_deflated),
+          method(compression_method) {}
 };
 
 inline void append_u16(std::vector<std::uint8_t>& out, std::uint16_t value) {

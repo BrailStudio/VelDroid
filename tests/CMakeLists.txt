@@ -13,6 +13,7 @@ FetchContent_MakeAvailable(googletest)
 
 add_executable(
     veldroid_tests
+    test_apk_inspector.cpp
     test_control_channel.cpp
     test_config_store.cpp
     test_diagnostics.cpp
@@ -32,6 +33,7 @@ add_executable(
     test_qemu_command_builder.cpp
     test_renderer_manager.cpp
     test_touch_mapper.cpp
+    test_zip_archive.cpp
 )
 
 if(WIN32)
@@ -47,6 +49,7 @@ target_link_libraries(
         veldroid_core
         veldroid_gaming
         veldroid_graphics
+        veldroid_packages
         veldroid_protocol
         veldroid_virtualization
 )

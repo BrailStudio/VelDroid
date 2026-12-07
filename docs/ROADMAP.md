@@ -135,3 +135,11 @@ data-loss defects.
     (docs/keymap-editor.md). Validation and `find_key_conflicts` output are
     returned on every change. Unit tested; the Qt page still renders hardcoded
     controls and there is no test-mode preview or keymap file store.
+13. ~~Explain unsupported APK architectures instead of failing generically~~ —
+    `read_zip_directory` reads only the ZIP central directory, and
+    `inspect_apk_file` / `inspect_apk_entries` / `inspect_apk_bundle` classify
+    native ABIs for single APKs and split sets. ARM-only packages get an
+    explicit "no ARM translation" explanation, 32-bit x86 is not treated as
+    native, and `.apks`/`.xapk` files point at the split flow
+    (docs/apk-install.md). Unit tested; there is still no adb transport,
+    progress, cancellation, manifest parsing or UI.

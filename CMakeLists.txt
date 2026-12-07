@@ -38,6 +38,7 @@ add_subdirectory(virtualization)
 add_subdirectory(graphics)
 add_subdirectory(gaming)
 add_subdirectory(protocol)
+add_subdirectory(packages)
 
 if(VELDROID_BUILD_DESKTOP)
     add_subdirectory(apps/desktop)

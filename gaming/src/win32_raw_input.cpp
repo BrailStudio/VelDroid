@@ -178,11 +178,11 @@ void Win32RawInput::apply_cursor_capture(bool capture) {
 
 bool Win32RawInput::handle_keyboard(const RAWKEYBOARD& keyboard) {
     // 0xFF is the documented "fake key" value used to wake the window.
-    if (keyboard.Vk == 0xFFU) {
+    if (keyboard.VKey == 0xFFU) {
         return false;
     }
 
-    const std::string name = logical_key_name(keyboard.Vk);
+    const std::string name = logical_key_name(keyboard.VKey);
     if (name.empty()) {
         return false;
     }

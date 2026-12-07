@@ -85,7 +85,7 @@ TEST(CaptureShortcut, RequiresAnExactModifierMatch) {
     EXPECT_FALSE(shortcut.matches("ESC", Modifiers{false, true, false, false}));
     EXPECT_FALSE(shortcut.matches("ESC", Modifiers{false, true, true, true}));
     EXPECT_FALSE(shortcut.matches("ENTER", ctrl_alt()));
-    EXPECT_FALSE(CaptureShortcut{"", ctrl_alt()}.matches("", ctrl_alt()));
+    EXPECT_FALSE((CaptureShortcut{"", ctrl_alt()}.matches("", ctrl_alt())));
 }
 
 TEST(InputCapture, CaptureIsNeverGrantedWhileUnfocused) {

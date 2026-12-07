@@ -128,3 +128,10 @@ data-loss defects.
     from presented-frame timestamps with injected time, and the QML shell draws a
     bottom-right `FPS 60` / `FPS --` pill (docs/fps-counter.md). No renderer calls
     `recordFrame()` yet, so the overlay honestly stays unmeasured.
+12. ~~Bind the keymap editor to `KeymapProfile`~~ — `KeymapEditor` is a
+    platform-independent draft: add/move/resize/delete with clamped normalized
+    coordinates, canonical key assignment, per-type options, schema-1
+    import/export, defaults, dirty tracking and a bounded undo/redo history
+    (docs/keymap-editor.md). Validation and `find_key_conflicts` output are
+    returned on every change. Unit tested; the Qt page still renders hardcoded
+    controls and there is no test-mode preview or keymap file store.

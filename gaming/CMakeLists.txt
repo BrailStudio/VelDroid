@@ -6,6 +6,7 @@ veldroid_add_library(
         src/game_profile.cpp
         src/input_capture.cpp
         src/input_state.cpp
+        src/keymap_editor.cpp
         src/keymap_profile.cpp
         src/touch_mapper.cpp
         src/win32_raw_input.cpp

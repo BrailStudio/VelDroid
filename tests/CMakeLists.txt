@@ -24,6 +24,7 @@ add_executable(
     test_input_capture.cpp
     test_input_state.cpp
     test_instance_config.cpp
+    test_keymap_editor.cpp
     test_keymap_profile.cpp
     test_log.cpp
     test_process_manager.cpp

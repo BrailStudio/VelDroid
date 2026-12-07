@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.24)
 veldroid_add_library(
     veldroid_packages
     SOURCES
+        src/android_manifest.cpp
         src/apk_inspector.cpp
         src/zip_archive.cpp
 )

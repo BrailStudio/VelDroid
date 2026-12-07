@@ -17,6 +17,12 @@ UI do not exist yet.
 - `inspect_apk_bundle()` unions the entry lists of a base APK and its split
   parts. Split installs are a documented flow in the product, but only the
   inspection half is implemented here.
+- `parse_android_manifest()` reads Android binary XML and returns the package
+  name, version code/name, `<uses-sdk>` levels or codenames, and the split name.
+  Attribute names are resolved by name and namespace, with `android.R.attr`
+  resource IDs as a fallback for obfuscated manifests. UTF-8 and UTF-16 string
+  pools are supported. The input is bounds checked and rejected on malformed
+  chunks or out-of-range indices.
 
 ## Architecture policy
 
@@ -60,9 +66,11 @@ rather than assume.
 
 ## Limits
 
-- `AndroidManifest.xml` is checked for presence only. Package id, display name,
-  version, min SDK and split identity are not parsed yet, so the installed-app
-  entry cannot be filled from the APK alone.
+- `AndroidManifest.xml` is parsed as binary XML by `parse_android_manifest()`,
+  but the APK reader does not extract entry payloads yet: the manifest is
+  normally deflated, so `inspect_apk_file()` still returns only ABI data. A
+  decompressor or a stored-manifest path is required before the installed-app
+  record can be filled from a real APK.
 - APK signatures are not verified. Do not present an inspected package as
   trusted.
 - Compression payloads and local headers are not validated; a package that

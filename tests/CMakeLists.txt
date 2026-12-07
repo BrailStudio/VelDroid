@@ -13,6 +13,7 @@ FetchContent_MakeAvailable(googletest)
 
 add_executable(
     veldroid_tests
+    test_android_manifest.cpp
     test_apk_inspector.cpp
     test_control_channel.cpp
     test_config_store.cpp

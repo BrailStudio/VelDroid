@@ -81,23 +81,6 @@ struct LibraryEntryBuild {
     const packages::ApkInspection& inspection, std::string source_apk,
     std::uint64_t source_bytes, std::string added_at_utc);
 
-/// Outcome of `add_apk_to_library`. `warnings` carries inspection warnings even
-/// when adding fails, so the UI can explain what was seen.
-struct AddApkResult {
-    bool ok = false;
-    std::string error;
-    std::vector<std::string> warnings;
-    std::optional<GameLibraryEntry> entry;
-};
-
-/// Reads the file size, inspects the APK, converts the result and saves the
-/// record. Nothing is installed: the entry describes the APK. A file that
-/// cannot be read or inspected, a conversion refusal or a save failure leaves
-/// the library unchanged. The caller supplies the timestamp.
-[[nodiscard]] AddApkResult add_apk_to_library(GameLibraryStore& store,
-                                              const std::filesystem::path& apk_path,
-                                              std::string added_at_utc);
-
 enum class LibraryLoadStatus {
     /// No entry file exists for that package id.
     NotFound,
@@ -173,5 +156,22 @@ private:
     std::filesystem::path directory_;
     std::unique_ptr<core::FileLock> lock_;
 };
+
+/// Outcome of `add_apk_to_library`. `warnings` carries inspection warnings even
+/// when adding fails, so the UI can explain what was seen.
+struct AddApkResult {
+    bool ok = false;
+    std::string error;
+    std::vector<std::string> warnings;
+    std::optional<GameLibraryEntry> entry;
+};
+
+/// Reads the file size, inspects the APK, converts the result and saves the
+/// record. Nothing is installed: the entry describes the APK. A file that
+/// cannot be read or inspected, a conversion refusal or a save failure leaves
+/// the library unchanged. The caller supplies the timestamp.
+[[nodiscard]] AddApkResult add_apk_to_library(GameLibraryStore& store,
+                                              const std::filesystem::path& apk_path,
+                                              std::string added_at_utc);
 
 } // namespace veldroid::gaming

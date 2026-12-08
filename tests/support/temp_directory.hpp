@@ -16,7 +16,10 @@ class TempDirectory {
 public:
     explicit TempDirectory(std::string_view prefix = "veldroid-test")
         : path_(std::filesystem::temp_directory_path() /
-                unique_name(prefix)) {}
+                unique_name(prefix)) {
+        std::error_code ignored;
+        std::filesystem::create_directories(path_, ignored);
+    }
     ~TempDirectory() {
         std::error_code ignored;
         std::filesystem::remove_all(path_, ignored);

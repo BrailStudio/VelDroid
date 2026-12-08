@@ -100,6 +100,12 @@ added_at_utc)` maps an `ApkInspection` from `veldroid_packages` to an entry. It:
 The caller supplies the source path, byte count and timestamp. The library layer
 never reads the clock or re-opens the APK.
 
+`add_apk_to_library(store, apk_path, added_at_utc)` is the one call that does the
+whole host-side add: it checks that the path is a regular file, records its real
+size, runs `inspect_apk_file()`, converts the result and saves the record. It
+returns the inspection warnings even on failure and leaves the library unchanged
+when any step fails. The source path is stored as UTF-8.
+
 ## Limits
 
 - No signature verification, no resource-reference resolution and no real-APK

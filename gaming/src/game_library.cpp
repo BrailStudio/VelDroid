@@ -66,6 +66,13 @@ std::string preferred_abi(const packages::ApkInspection& inspection) {
     return packages::to_string(inspection.native_abis.front());
 }
 
+/// UTF-8 text for a path, so a non-ASCII user name survives the JSON round trip
+/// on Windows, where `path::string()` uses the ANSI code page.
+std::string path_to_utf8(const std::filesystem::path& path) {
+    const auto utf8 = path.u8string();
+    return std::string(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+}
+
 } // namespace
 
 std::string to_json_string(const GameLibraryEntry& entry, bool pretty) {
@@ -281,6 +288,49 @@ LibraryEntryBuild library_entry_from_inspection(const packages::ApkInspection& i
 
     build.ok = true;
     return build;
+}
+
+AddApkResult add_apk_to_library(GameLibraryStore& store,
+                                const std::filesystem::path& apk_path,
+                                std::string added_at_utc) {
+    AddApkResult result;
+
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(apk_path, ec) || ec) {
+        result.error = "The APK path is not a readable file.";
+        return result;
+    }
+    const auto bytes = std::filesystem::file_size(apk_path, ec);
+    if (ec) {
+        result.error = "Could not read the APK size: " + ec.message();
+        return result;
+    }
+
+    const auto inspection = packages::inspect_apk_file(apk_path);
+    result.warnings = inspection.warnings;
+    if (!inspection.ok) {
+        result.error =
+            inspection.error.empty() ? "The APK could not be inspected." : inspection.error;
+        return result;
+    }
+
+    auto built = library_entry_from_inspection(inspection, path_to_utf8(apk_path),
+                                               static_cast<std::uint64_t>(bytes),
+                                               std::move(added_at_utc));
+    if (!built.ok) {
+        result.error = std::move(built.error);
+        return result;
+    }
+
+    std::string save_error;
+    if (!store.save(built.entry, save_error)) {
+        result.error = "The library record could not be saved: " + save_error;
+        return result;
+    }
+
+    result.entry = std::move(built.entry);
+    result.ok = true;
+    return result;
 }
 
 GameLibraryStore::GameLibraryStore(std::filesystem::path directory,

@@ -167,6 +167,7 @@ data-loss defects.
 17. ~~Build library records from APK inspection~~ —
     `library_entry_from_inspection` maps `ApkInspection` and `ManifestInfo` into
     a `GameLibraryEntry`, prefers x86_64, refuses split parts/bundles and missing
-    manifests, and keeps compatibility `Unverified`. Tested end to end with a
-    synthetic APK. The desktop "Add APK" flow and install transport are still
-    missing.
+    manifests, and keeps compatibility `Unverified`. `add_apk_to_library` runs the
+    whole host-side add (size, inspection, conversion, atomic save) and returns
+    inspection warnings even on failure. Tested end to end with synthetic APKs.
+    The desktop "Add APK" flow and install transport are still missing.

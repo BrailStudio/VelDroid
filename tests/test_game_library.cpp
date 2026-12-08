@@ -473,3 +473,68 @@ TEST(GameLibrary, BuildsAnEntryFromARealApk) {
     EXPECT_TRUE(built.entry.has_native_code);
     EXPECT_EQ(built.entry.source_bytes, archive.size());
 }
+
+TEST(GameLibrary, AddsAnApkToTheLibrary) {
+    TempDirectory directory;
+    const auto store = open_store(directory.path());
+    ASSERT_TRUE(store != nullptr);
+
+    const auto manifest = sample_manifest();
+    const std::vector<ZipFixtureEntry> entries = {
+        ZipFixtureEntry{"AndroidManifest.xml", static_cast<std::uint32_t>(manifest.size()),
+                        manifest, true},
+        ZipFixtureEntry{"lib/x86_64/libgame.so", 4U, {1U, 2U, 3U, 4U}},
+    };
+    const auto archive = build_zip(entries);
+    const TemporaryFile file("veldroid_added_game.apk", archive);
+
+    const auto added = veldroid::gaming::add_apk_to_library(*store, file.path(),
+                                                            "2026-12-08T01:00:00Z");
+    ASSERT_TRUE(added.ok) << added.error;
+    ASSERT_TRUE(added.entry.has_value());
+    EXPECT_TRUE(added.warnings.empty());
+    EXPECT_EQ(added.entry->package_id, "com.example.game");
+    EXPECT_EQ(added.entry->source_bytes, archive.size());
+
+    const auto loaded = store->load("com.example.game");
+    ASSERT_EQ(loaded.status, LibraryLoadStatus::Loaded) << loaded.error;
+    EXPECT_EQ(loaded.entry->version_name, "1.2.3");
+    EXPECT_EQ(loaded.entry->added_at_utc, "2026-12-08T01:00:00Z");
+}
+
+TEST(GameLibrary, AddApkReportsAMissingFile) {
+    TempDirectory directory;
+    const auto store = open_store(directory.path());
+    ASSERT_TRUE(store != nullptr);
+
+    const auto added = veldroid::gaming::add_apk_to_library(
+        *store, directory.path() / "absent.apk", "");
+    EXPECT_FALSE(added.ok);
+    EXPECT_FALSE(added.error.empty());
+    EXPECT_FALSE(added.entry.has_value());
+}
+
+TEST(GameLibrary, AddApkRejectsNonApkFiles) {
+    TempDirectory directory;
+    const auto store = open_store(directory.path());
+    ASSERT_TRUE(store != nullptr);
+
+    const TemporaryFile file("veldroid_notes.txt", {1U, 2U, 3U});
+    const auto added = veldroid::gaming::add_apk_to_library(*store, file.path(), "");
+    EXPECT_FALSE(added.ok);
+    EXPECT_NE(added.error.find(".apk"), std::string::npos);
+}
+
+TEST(GameLibrary, AddApkRejectsAnApkWithoutItsManifest) {
+    TempDirectory directory;
+    const auto store = open_store(directory.path());
+    ASSERT_TRUE(store != nullptr);
+
+    const auto archive = build_zip({ZipFixtureEntry{"classes.dex", 3U, {0x64U, 0x65U, 0x78U}}});
+    const TemporaryFile file("veldroid_manifestless.apk", archive);
+
+    const auto added = veldroid::gaming::add_apk_to_library(*store, file.path(), "");
+    EXPECT_FALSE(added.ok);
+    EXPECT_NE(added.error.find("AndroidManifest.xml"), std::string::npos);
+    EXPECT_EQ(store->load("com.example.game").status, LibraryLoadStatus::NotFound);
+}

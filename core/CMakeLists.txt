@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 set(SOURCES
+    src/atomic_file.cpp
     src/config_store.cpp
     src/diagnostics.cpp
     src/file_lock.cpp

@@ -88,6 +88,7 @@ cmake --build --preset desktop
 - `docs/process-management.md` — QEMU launch, job-object containment and the process state machine
 - `docs/PRD.md` — product requirements document
 - `docs/keymapping-format.md` — keymap profile schema v1
+- `docs/game-library.md` — My Games records, compatibility defaults and storage rules
 - `docs/input-mapping.md` — touch mapping conventions and untested guest transport
 - `docs/input-capture.md` — Raw Input, focus safety, release shortcut and stuck-key rules
 - `docs/fps-counter.md` — bottom-right frame-rate overlay and its measurement rules

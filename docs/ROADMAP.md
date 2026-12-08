@@ -156,3 +156,11 @@ data-loss defects.
     ABI-only result plus a warning. Unit tested with synthetic archives;
     signature verification, resource-reference resolution and the install
     transport are still missing.
+16. ~~Persist "My Games" records atomically~~ — `GameLibraryEntry` (schema 1)
+    stores inspection metadata and an `Unverified` compatibility default in one
+    JSON file per package. `GameLibraryStore` lists, loads, saves and removes
+    records under an exclusive writer lock through the new shared
+    `core::write_file_atomically()` helper, which `InstanceConfigStore` now uses
+    too. Corrupt records are reported and skipped, never guessed at
+    (docs/game-library.md). Unit tested; no UI, no install transport and no
+    signature trust.

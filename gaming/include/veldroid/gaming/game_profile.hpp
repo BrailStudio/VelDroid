@@ -43,4 +43,9 @@ struct GameProfile {
 [[nodiscard]] std::optional<GameProfile> parse_game_profile(std::string_view text, std::string* error);
 [[nodiscard]] core::ValidationReport validate(const GameProfile& profile);
 
+/// True when `value` looks like an Android package id: at least two non-empty
+/// dot-separated segments of letters, digits and '_'. Package ids are also used
+/// as file names by the game library, so path separators never pass.
+[[nodiscard]] bool is_package_id(std::string_view value);
+
 } // namespace veldroid::gaming

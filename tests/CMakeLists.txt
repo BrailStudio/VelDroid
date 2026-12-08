@@ -15,11 +15,13 @@ add_executable(
     veldroid_tests
     test_android_manifest.cpp
     test_apk_inspector.cpp
+    test_atomic_file.cpp
     test_control_channel.cpp
     test_config_store.cpp
     test_diagnostics.cpp
     test_file_lock.cpp
     test_fps_meter.cpp
+    test_game_library.cpp
     test_game_profile.cpp
     test_guest_channel.cpp
     test_guest_session.cpp

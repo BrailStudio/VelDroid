@@ -1,192 +1,21 @@
 #include "veldroid/core/config_store.hpp"
 
+#include "veldroid/core/atomic_file.hpp"
 #include "veldroid/core/file_lock.hpp"
 
-#include <algorithm>
-#include <atomic>
-#include <cstdint>
+#include <cstddef>
 #include <exception>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
-
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
-#else
-#include <cerrno>
-#include <fcntl.h>
-#include <sys/file.h>
-#include <unistd.h>
-#endif
 
 namespace veldroid::core {
 namespace {
 
 /// A configuration file is a few kilobytes. Refusing anything larger keeps a
 /// corrupt or hostile file from being read into memory without a bound.
-constexpr std::uintmax_t kMaxConfigBytes = 1024U * 1024U;
-
-#ifdef _WIN32
-
-std::string os_error(const char* action) {
-    const int code = static_cast<int>(GetLastError());
-    return std::string(action) + " failed (error " + std::to_string(code) + "): " +
-           std::system_category().message(code);
-}
-
-bool write_all(HANDLE handle, std::string_view data, std::string& error) {
-    std::size_t offset = 0;
-    while (offset < data.size()) {
-        const auto chunk = static_cast<DWORD>(
-            std::min<std::size_t>(data.size() - offset, 1U << 20U));
-        DWORD written = 0;
-        if (::WriteFile(handle, data.data() + offset, chunk, &written, nullptr) == FALSE) {
-            error = os_error("WriteFile");
-            return false;
-        }
-        if (written == 0) {
-            error = "WriteFile wrote no data";
-            return false;
-        }
-        offset += written;
-    }
-    return true;
-}
-
-bool write_file_durable(const std::filesystem::path& path, std::string_view data,
-                        std::string& error) {
-    const HANDLE handle = ::CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
-                                        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (handle == INVALID_HANDLE_VALUE) {
-        error = os_error("CreateFile");
-        return false;
-    }
-
-    const bool wrote = write_all(handle, data, error);
-    bool flushed = false;
-    if (wrote) {
-        flushed = ::FlushFileBuffers(handle) != FALSE;
-        if (!flushed) {
-            error = os_error("FlushFileBuffers");
-        }
-    }
-    ::CloseHandle(handle);
-    return wrote && flushed;
-}
-
-bool replace_file(const std::filesystem::path& source,
-                  const std::filesystem::path& destination, std::string& error) {
-    if (::MoveFileExW(source.c_str(), destination.c_str(),
-                      MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) == FALSE) {
-        error = os_error("MoveFileEx");
-        return false;
-    }
-    return true;
-}
-
-#else
-
-std::string os_error(const char* action) {
-    const int code = errno;
-    return std::string(action) + " failed (error " + std::to_string(code) + "): " +
-           std::generic_category().message(code);
-}
-
-bool write_file_durable(const std::filesystem::path& path, std::string_view data,
-                        std::string& error) {
-    int flags = O_WRONLY | O_CREAT | O_TRUNC;
-#ifdef O_CLOEXEC
-    flags |= O_CLOEXEC;
-#endif
-    const int fd = ::open(path.c_str(), flags, 0644);
-    if (fd < 0) {
-        error = os_error("open");
-        return false;
-    }
-
-    std::size_t offset = 0;
-    while (offset < data.size()) {
-        const ssize_t written = ::write(fd, data.data() + offset, data.size() - offset);
-        if (written < 0) {
-            if (errno == EINTR) {
-                continue;
-            }
-            error = os_error("write");
-            ::close(fd);
-            return false;
-        }
-        if (written == 0) {
-            error = "write wrote no data";
-            ::close(fd);
-            return false;
-        }
-        offset += static_cast<std::size_t>(written);
-    }
-
-    if (::fsync(fd) != 0) {
-        error = os_error("fsync");
-        ::close(fd);
-        return false;
-    }
-    if (::close(fd) != 0) {
-        error = os_error("close");
-        return false;
-    }
-    return true;
-}
-
-bool replace_file(const std::filesystem::path& source,
-                  const std::filesystem::path& destination, std::string& error) {
-    if (::rename(source.c_str(), destination.c_str()) != 0) {
-        error = os_error("rename");
-        return false;
-    }
-
-    // Persist the rename itself, so a crash after this point cannot bring the
-    // old name back.
-#ifdef O_DIRECTORY
-    const auto parent = destination.parent_path();
-    const int dir_fd = ::open(parent.c_str(), O_RDONLY | O_DIRECTORY);
-    if (dir_fd >= 0) {
-        ::fsync(dir_fd);
-        ::close(dir_fd);
-    }
-#endif
-    return true;
-}
-
-#endif
-
-bool read_file(const std::filesystem::path& path, std::string& out, std::string& error) {
-    std::error_code ec;
-    const auto size = std::filesystem::file_size(path, ec);
-    if (ec) {
-        error = "cannot read configuration size: " + ec.message();
-        return false;
-    }
-    if (size > kMaxConfigBytes) {
-        error = "configuration file is larger than 1 MiB";
-        return false;
-    }
-
-    std::ifstream stream(path, std::ios::binary);
-    if (!stream) {
-        error = "cannot open configuration file";
-        return false;
-    }
-
-    out.assign(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
-    if (stream.bad()) {
-        error = "failed while reading configuration file";
-        return false;
-    }
-    return true;
-}
+constexpr std::size_t kMaxConfigBytes = 1024U * 1024U;
 
 } // namespace
 
@@ -258,7 +87,7 @@ ConfigLoadResult InstanceConfigStore::load(std::string_view id) const {
 
     std::string text;
     std::string error;
-    if (!read_file(path, text, error)) {
+    if (!read_small_file(path, kMaxConfigBytes, text, error)) {
         result.status = ConfigLoadStatus::Invalid;
         result.error = std::move(error);
         return result;
@@ -324,22 +153,9 @@ bool InstanceConfigStore::save(const InstanceConfig& config, std::string& error)
         return false;
     }
 
-    static std::atomic<std::uint64_t> temporary_sequence{0};
-    const auto suffix = temporary_sequence.fetch_add(1, std::memory_order_relaxed);
-    const auto temporary =
-        directory_ / ("." + config.id + ".json.tmp." + std::to_string(suffix));
-
     std::string write_error;
-    if (!write_file_durable(temporary, body, write_error)) {
-        std::error_code ignored;
-        std::filesystem::remove(temporary, ignored);
+    if (!write_file_atomically(destination, body, write_error)) {
         error = "could not write configuration: " + write_error;
-        return false;
-    }
-    if (!replace_file(temporary, destination, write_error)) {
-        std::error_code ignored;
-        std::filesystem::remove(temporary, ignored);
-        error = "could not replace configuration: " + write_error;
         return false;
     }
     return true;

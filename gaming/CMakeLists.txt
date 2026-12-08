@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.24)
 veldroid_add_library(
     veldroid_gaming
     SOURCES
+        src/game_library.cpp
         src/game_profile.cpp
         src/input_capture.cpp
         src/input_state.cpp

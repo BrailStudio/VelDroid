@@ -1,0 +1,95 @@
+# Game library records
+
+The game library is the "My Games" backing store: one JSON document per package
+under a library directory. It records what APK inspection found and what has
+been tested, so the desktop UI can list games without re-reading APKs on every
+start.
+
+Adding an APK to the library is **not** an install and **not** a compatibility
+claim. Nothing in this layer talks to Android, and no record says an app is
+installed. Installation remains blocked on the guest transport (issue #10 and
+`docs/apk-install.md`).
+
+## File layout
+
+```
+GameProfiles\<package_id>.json
+.library.lock
+```
+
+`<package_id>` must pass `is_package_id()` (`com.example.game`): dot-separated
+segments of letters, digits and `_`, at most 200 characters. A package id that
+is not a safe file name is rejected rather than sanitised, so a crafted id can
+never escape the directory.
+
+The store takes an exclusive OS lock on `.library.lock` for its lifetime, like
+`InstanceConfigStore` (ADR 0009). A second store on the same directory is
+refused. Files are written through `core::write_file_atomically()`, which writes
+a flushed temporary file next to the target and renames it into place; a failed
+save leaves the previous record untouched.
+
+## Entry format (schema 1)
+
+```json
+{
+  "schema_version": 1,
+  "package_id": "com.example.game",
+  "display_name": "Example Game",
+  "version_name": "1.2.3",
+  "version_code": 42,
+  "min_sdk": 24,
+  "target_sdk": 35,
+  "abi": "x86_64",
+  "has_native_code": true,
+  "source_apk": "C:\\Games\\example.apk",
+  "source_bytes": 123456789,
+  "added_at_utc": "2026-12-08T00:00:00Z",
+  "compatibility": "unverified",
+  "last_tested_version": "",
+  "known_issues": []
+}
+```
+
+- `display_name` is empty when the manifest carried no label. The UI falls back
+  to `package_id`; the store never invents a name.
+- `abi` is the native ABI directory seen in the APK, not a guarantee that the
+  game runs. Empty means no native libraries or an unknown ABI.
+- `source_apk` and `source_bytes` describe the file the user picked. They are
+  informational and are not re-validated at launch.
+- `added_at_utc` is supplied by the caller as an ISO-8601 string. The library
+  layer has no clock.
+- `compatibility` is one of `unverified`, `tested`, `partially_tested` or
+  `incompatible`, the same vocabulary as `GameProfile`. It defaults to
+  `unverified`.
+- Unknown JSON fields are ignored; a higher `schema_version` is reported as
+  `NewerSchema` rather than misread.
+
+## Reading and writing
+
+`GameLibraryStore` exposes:
+
+- `open(directory)` — creates the directory, takes the writer lock.
+- `path_for(package_id)` — empty for an unsafe id.
+- `load(package_id)` — `NotFound`, `Loaded`, `Invalid` or `NewerSchema`. A file
+  whose `package_id` disagrees with its name is rejected.
+- `list(listing)` — reads every `*.json` file, sorted by display name then
+  package id. A corrupt file is skipped and described in `problems`, so one bad
+  record never hides the rest. Dotfiles, the lock file and non-JSON files are
+  ignored.
+- `save(entry)` — validates, serialises and replaces the record atomically.
+- `remove(package_id)` — deleting a missing record is not an error.
+
+`validate()` rejects an unsafe package id, a negative `versionCode` and
+non-positive SDK levels. It warns when native code was seen but no ABI was
+recorded, when a `Tested` entry has no tested VelDroid version, and when an
+`Incompatible` entry lists no reason.
+
+## Limits
+
+- No signature verification, no resource-reference resolution and no real-APK
+  corpus: the fields come from `inspect_apk_file()`, with the same warnings and
+  gaps described in `docs/apk-install.md`.
+- No install transport, progress, cancellation or rollback.
+- No UI: `MyGamesPage.qml` still renders placeholder rows.
+- No clock and no file locking beyond the writer lock; callers serialise access.
+- Duplicate package ids cannot occur because the file name is the package id.

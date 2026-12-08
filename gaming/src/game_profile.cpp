@@ -7,16 +7,15 @@
 
 namespace veldroid::gaming {
 
-namespace {
-
 using nlohmann::json;
 
-bool looks_like_package_id(const std::string& value) {
-    if (value.find('.') == std::string::npos || value.front() == '.' || value.back() == '.') {
+bool is_package_id(std::string_view value) {
+    if (value.size() < 3 || value.find('.') == std::string_view::npos || value.front() == '.' ||
+        value.back() == '.') {
         return false;
     }
     bool previous_dot = false;
-    for (const unsigned char raw : value) {
+    for (const char raw : value) {
         if (raw == '.') {
             if (previous_dot) {
                 return false;
@@ -25,14 +24,13 @@ bool looks_like_package_id(const std::string& value) {
             continue;
         }
         previous_dot = false;
-        if (!(std::isalnum(raw) != 0 || raw == '_')) {
+        const auto byte = static_cast<unsigned char>(raw);
+        if (!(std::isalnum(byte) != 0 || byte == '_')) {
             return false;
         }
     }
     return true;
 }
-
-} // namespace
 
 std::string to_string(CompatibilityStatus status) {
     switch (status) {
@@ -158,7 +156,7 @@ std::optional<GameProfile> parse_game_profile(std::string_view text, std::string
 core::ValidationReport validate(const GameProfile& profile) {
     core::ValidationReport report;
 
-    if (!looks_like_package_id(profile.package_id)) {
+    if (!is_package_id(profile.package_id)) {
         report.error("game.package_id.invalid",
                      "Package id must look like 'com.example.game' (letters, digits, '_' and dots).");
     }

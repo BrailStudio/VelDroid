@@ -93,6 +93,27 @@ keys participate in conflict detection and must differ from each other.
 - New fields require a schema version bump and a migration function.
 - Profiles exported by a newer build must not be silently downgraded.
 
+## Storage
+
+`KeymapStore` (`keymap_store.hpp`) owns `Keymaps\<game_id>\<profile>.json` and
+takes an exclusive `.keymaps.lock` on the `Keymaps` root. It uses
+`core::write_file_atomically()`, so an interrupted save leaves the previous
+profile intact.
+
+- `game_id` must be an Android package id and becomes a directory name; ids
+  longer than 200 characters are refused.
+- `profile_name` must be 1-48 letters, digits, `-` or `_`. Windows device names
+  (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`) are refused so a
+  save cannot fail with a confusing OS error. Names are never sanitised.
+- `load()` returns `NotFound`, `Loaded`, `Invalid` or `NewerSchema`. A document
+  that omits `game_id` or `profile_name` takes them from its path; a document
+  that disagrees is rejected instead of being copied to the wrong game.
+- `list_profiles()` returns the stored profile names sorted and ignores
+  dotfiles, temporary files, non-JSON files and unsafe names.
+- `remove()` deletes the file and then the per-game directory when it is empty,
+  so an uninstalled game does not linger in listings. Removing a missing profile
+  is not an error.
+
 ## Test fixtures
 
 `tests/test_keymap_profile.cpp` contains the PRD example verbatim and asserts

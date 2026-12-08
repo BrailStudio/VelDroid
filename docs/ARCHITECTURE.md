@@ -90,11 +90,11 @@ to label it as hardware acceleration in any code path.
 ```
 
 `InstanceConfig`, `KeymapProfile` and `GameLibraryEntry` already round-trip
-through JSON with schema versioning. `InstanceConfigStore` and
-`GameLibraryStore` (ADR 0009) write through the shared
+through JSON with schema versioning. `InstanceConfigStore`, `GameLibraryStore`
+and `KeymapStore` (ADR 0009) write through the shared
 `core::write_file_atomically()` helper: a flushed temporary file and an atomic
-replace, while holding an exclusive OS writer lock. Keymap persistence and
-migration history are still pending.
+replace, while holding an exclusive OS writer lock. Migration history is still
+pending.
 
 ## Open architectural questions
 

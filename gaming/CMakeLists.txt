@@ -9,6 +9,7 @@ veldroid_add_library(
         src/input_state.cpp
         src/keymap_editor.cpp
         src/keymap_profile.cpp
+        src/keymap_store.cpp
         src/touch_mapper.cpp
         src/win32_raw_input.cpp
 )

@@ -171,3 +171,9 @@ data-loss defects.
     whole host-side add (size, inspection, conversion, atomic save) and returns
     inspection warnings even on failure. Tested end to end with synthetic APKs.
     The desktop "Add APK" flow and install transport are still missing.
+18. ~~Persist keymap profiles~~ — `KeymapStore` owns
+    `Keymaps\<game_id>\<profile>.json` under an exclusive lock, uses the shared
+    atomic writer, refuses unsafe game ids and profile names (including Windows
+    device names), reports `NotFound`/`Loaded`/`Invalid`/`NewerSchema`, and
+    deletes the per-game directory when the last profile goes away. No UI is
+    bound to it yet and no migration history exists.

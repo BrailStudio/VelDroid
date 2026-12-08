@@ -30,6 +30,7 @@ add_executable(
     test_instance_config.cpp
     test_keymap_editor.cpp
     test_keymap_profile.cpp
+    test_keymap_store.cpp
     test_log.cpp
     test_process_manager.cpp
     test_profile_advisor.cpp

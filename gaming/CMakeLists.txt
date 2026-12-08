@@ -13,7 +13,7 @@ veldroid_add_library(
         src/win32_raw_input.cpp
 )
 
-target_link_libraries(veldroid_gaming PUBLIC veldroid_core)
+target_link_libraries(veldroid_gaming PUBLIC veldroid_core veldroid_packages)
 
 if(WIN32)
     target_link_libraries(veldroid_gaming PRIVATE user32)

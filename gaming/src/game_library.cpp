@@ -52,6 +52,20 @@ std::optional<int> read_schema_version(std::string_view text, std::string& error
     }
 }
 
+/// The ABI to show for an APK. x86_64 wins when it is present because that is
+/// the guest ABI; otherwise the first usable directory is reported as-is.
+std::string preferred_abi(const packages::ApkInspection& inspection) {
+    for (const auto abi : inspection.native_abis) {
+        if (abi == packages::ApkAbi::X86_64) {
+            return packages::to_string(abi);
+        }
+    }
+    if (inspection.native_abis.empty()) {
+        return {};
+    }
+    return packages::to_string(inspection.native_abis.front());
+}
+
 } // namespace
 
 std::string to_json_string(const GameLibraryEntry& entry, bool pretty) {
@@ -212,6 +226,61 @@ core::ValidationReport validate(const GameLibraryEntry& entry) {
     }
 
     return report;
+}
+
+LibraryEntryBuild library_entry_from_inspection(const packages::ApkInspection& inspection,
+                                                std::string source_apk,
+                                                std::uint64_t source_bytes,
+                                                std::string added_at_utc) {
+    LibraryEntryBuild build;
+
+    if (!inspection.ok) {
+        build.error =
+            inspection.error.empty() ? "The APK could not be inspected." : inspection.error;
+        return build;
+    }
+    if (!inspection.manifest.has_value()) {
+        build.error =
+            "The APK has no readable AndroidManifest.xml, so its package id is unknown.";
+        return build;
+    }
+
+    const auto& manifest = *inspection.manifest;
+    if (!is_package_id(manifest.package_name)) {
+        build.error = "The APK manifest does not declare a usable package id.";
+        return build;
+    }
+    if (!manifest.split.empty()) {
+        build.error = "This APK is a split part ('" + manifest.split +
+                      "'); a library record needs the base APK, and split installs are not "
+                      "implemented yet.";
+        return build;
+    }
+    if (inspection.is_split) {
+        build.error = "Split APK bundles cannot be added to the library yet.";
+        return build;
+    }
+
+    build.entry.package_id = manifest.package_name;
+    build.entry.version_name = manifest.version_name;
+    if (manifest.version_code.has_value()) {
+        build.entry.version_code = *manifest.version_code;
+    }
+    if (manifest.min_sdk.api_level.has_value()) {
+        build.entry.min_sdk = *manifest.min_sdk.api_level;
+    }
+    if (manifest.target_sdk.api_level.has_value()) {
+        build.entry.target_sdk = *manifest.target_sdk.api_level;
+    }
+    build.entry.abi = preferred_abi(inspection);
+    build.entry.has_native_code = inspection.has_native_code;
+    build.entry.source_apk = std::move(source_apk);
+    build.entry.source_bytes = source_bytes;
+    build.entry.added_at_utc = std::move(added_at_utc);
+    build.entry.compatibility = CompatibilityStatus::Unverified;
+
+    build.ok = true;
+    return build;
 }
 
 GameLibraryStore::GameLibraryStore(std::filesystem::path directory,

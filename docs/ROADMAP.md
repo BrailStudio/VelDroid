@@ -164,3 +164,9 @@ data-loss defects.
     too. Corrupt records are reported and skipped, never guessed at
     (docs/game-library.md). Unit tested; no UI, no install transport and no
     signature trust.
+17. ~~Build library records from APK inspection~~ —
+    `library_entry_from_inspection` maps `ApkInspection` and `ManifestInfo` into
+    a `GameLibraryEntry`, prefers x86_64, refuses split parts/bundles and missing
+    manifests, and keeps compatibility `Unverified`. Tested end to end with a
+    synthetic APK. The desktop "Add APK" flow and install transport are still
+    missing.

@@ -1,26 +1,35 @@
+#include "support/axml_builder.hpp"
 #include "support/temp_directory.hpp"
+#include "support/zip_builder.hpp"
 
 #include "veldroid/gaming/game_library.hpp"
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
+#include <vector>
 
 namespace {
 
 namespace fs = std::filesystem;
+namespace packages = veldroid::packages;
 
 using veldroid::gaming::CompatibilityStatus;
 using veldroid::gaming::GameLibraryEntry;
 using veldroid::gaming::GameLibraryStore;
 using veldroid::gaming::LibraryListing;
 using veldroid::gaming::LibraryLoadStatus;
+using veldroid::test::TemporaryFile;
 using veldroid::test::TempDirectory;
+using veldroid::test::ZipFixtureEntry;
+using veldroid::test::build_zip;
 
 bool write_text(const fs::path& path, std::string_view text) {
     std::ofstream stream(path, std::ios::binary | std::ios::trunc);
@@ -56,6 +65,48 @@ std::unique_ptr<GameLibraryStore> open_store(const fs::path& directory) {
     auto store = GameLibraryStore::open(directory, error);
     EXPECT_TRUE(store != nullptr) << error;
     return store;
+}
+
+std::vector<std::uint8_t> sample_manifest() {
+    constexpr const char* kAndroid = "http://schemas.android.com/apk/res/android";
+
+    veldroid::test::AxmlElement manifest;
+    manifest.name = "manifest";
+    manifest.attributes = {
+        veldroid::test::string_attribute("", "package", "com.example.game"),
+        veldroid::test::int_attribute(kAndroid, "versionCode", 7,
+                                      packages::kAndroidAttrVersionCode),
+        veldroid::test::string_attribute(kAndroid, "versionName", "1.2.3",
+                                         packages::kAndroidAttrVersionName),
+    };
+
+    veldroid::test::AxmlElement sdk;
+    sdk.name = "uses-sdk";
+    sdk.attributes = {
+        veldroid::test::int_attribute(kAndroid, "minSdkVersion", 24,
+                                      packages::kAndroidAttrMinSdkVersion),
+        veldroid::test::int_attribute(kAndroid, "targetSdkVersion", 35,
+                                      packages::kAndroidAttrTargetSdkVersion),
+    };
+    manifest.children.push_back(std::move(sdk));
+
+    return veldroid::test::build_axml(manifest);
+}
+
+packages::ApkInspection sample_inspection() {
+    packages::ApkInspection inspection;
+    inspection.ok = true;
+    inspection.has_native_code = true;
+    inspection.native_abis = {packages::ApkAbi::Arm64V8a, packages::ApkAbi::X86_64};
+
+    packages::ManifestInfo manifest;
+    manifest.package_name = "com.example.game";
+    manifest.version_code = 7;
+    manifest.version_name = "1.2.3";
+    manifest.min_sdk.api_level = 24;
+    manifest.target_sdk.api_level = 35;
+    inspection.manifest = std::move(manifest);
+    return inspection;
 }
 
 } // namespace
@@ -331,4 +382,94 @@ TEST(GameLibrary, PathForRejectsUnsafeNames) {
     EXPECT_TRUE(store->path_for("no-dot").empty());
     EXPECT_EQ(store->path_for("com.example.game").filename(),
               fs::path("com.example.game.json"));
+}
+
+TEST(GameLibrary, BuildsAnEntryFromInspection) {
+    const auto built = veldroid::gaming::library_entry_from_inspection(
+        sample_inspection(), "C:\\Games\\example.apk", 99U, "2026-12-08T00:00:00Z");
+    ASSERT_TRUE(built.ok) << built.error;
+
+    EXPECT_EQ(built.entry.package_id, "com.example.game");
+    EXPECT_EQ(built.entry.version_code, 7);
+    EXPECT_EQ(built.entry.version_name, "1.2.3");
+    ASSERT_TRUE(built.entry.min_sdk.has_value());
+    EXPECT_EQ(*built.entry.min_sdk, 24);
+    ASSERT_TRUE(built.entry.target_sdk.has_value());
+    EXPECT_EQ(*built.entry.target_sdk, 35);
+    EXPECT_EQ(built.entry.abi, "x86_64");
+    EXPECT_TRUE(built.entry.has_native_code);
+    EXPECT_EQ(built.entry.source_apk, "C:\\Games\\example.apk");
+    EXPECT_EQ(built.entry.source_bytes, 99U);
+    EXPECT_EQ(built.entry.added_at_utc, "2026-12-08T00:00:00Z");
+    EXPECT_EQ(built.entry.compatibility, CompatibilityStatus::Unverified);
+    EXPECT_TRUE(built.entry.display_name.empty());
+}
+
+TEST(GameLibrary, RejectsAnInspectionWithoutAManifest) {
+    auto inspection = sample_inspection();
+    inspection.manifest.reset();
+
+    const auto built = veldroid::gaming::library_entry_from_inspection(
+        inspection, "example.apk", 1U, "");
+    EXPECT_FALSE(built.ok);
+    EXPECT_NE(built.error.find("package id is unknown"), std::string::npos);
+}
+
+TEST(GameLibrary, RejectsAFailedInspection) {
+    auto inspection = sample_inspection();
+    inspection.ok = false;
+    inspection.error = "The file is not an APK.";
+
+    const auto built = veldroid::gaming::library_entry_from_inspection(
+        inspection, "example.apk", 1U, "");
+    EXPECT_FALSE(built.ok);
+    EXPECT_EQ(built.error, "The file is not an APK.");
+}
+
+TEST(GameLibrary, RejectsASplitPart) {
+    auto inspection = sample_inspection();
+    inspection.manifest->split = "config.arm64_v8a";
+
+    const auto built = veldroid::gaming::library_entry_from_inspection(
+        inspection, "example.apk", 1U, "");
+    EXPECT_FALSE(built.ok);
+    EXPECT_NE(built.error.find("split part"), std::string::npos);
+}
+
+TEST(GameLibrary, RejectsASplitBundle) {
+    auto inspection = sample_inspection();
+    inspection.is_split = true;
+
+    const auto built = veldroid::gaming::library_entry_from_inspection(
+        inspection, "example.apk", 1U, "");
+    EXPECT_FALSE(built.ok);
+    EXPECT_NE(built.error.find("Split APK bundles"), std::string::npos);
+}
+
+TEST(GameLibrary, BuildsAnEntryFromARealApk) {
+    const auto manifest = sample_manifest();
+    const std::vector<ZipFixtureEntry> entries = {
+        ZipFixtureEntry{"AndroidManifest.xml", static_cast<std::uint32_t>(manifest.size()),
+                        manifest, true},
+        ZipFixtureEntry{"lib/x86_64/libgame.so", 4U, {1U, 2U, 3U, 4U}},
+    };
+    const auto archive = build_zip(entries);
+    const TemporaryFile file("veldroid_library_game.apk", archive);
+
+    const auto inspection = packages::inspect_apk_file(file.path());
+    ASSERT_TRUE(inspection.ok) << inspection.error;
+    ASSERT_TRUE(inspection.manifest.has_value());
+
+    const auto built = veldroid::gaming::library_entry_from_inspection(
+        inspection, file.path().string(), archive.size(), "2026-12-08T00:00:00Z");
+    ASSERT_TRUE(built.ok) << built.error;
+
+    EXPECT_EQ(built.entry.package_id, "com.example.game");
+    EXPECT_EQ(built.entry.version_code, 7);
+    EXPECT_EQ(built.entry.version_name, "1.2.3");
+    ASSERT_TRUE(built.entry.min_sdk.has_value());
+    EXPECT_EQ(*built.entry.min_sdk, 24);
+    EXPECT_EQ(built.entry.abi, "x86_64");
+    EXPECT_TRUE(built.entry.has_native_code);
+    EXPECT_EQ(built.entry.source_bytes, archive.size());
 }

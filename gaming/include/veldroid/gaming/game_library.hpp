@@ -1,6 +1,7 @@
 #pragma once
 
 #include "veldroid/gaming/game_profile.hpp"
+#include "veldroid/packages/apk_inspector.hpp"
 
 #include <cstdint>
 #include <filesystem>
@@ -58,6 +59,27 @@ struct GameLibraryEntry {
     std::string_view text, std::string* error);
 
 [[nodiscard]] core::ValidationReport validate(const GameLibraryEntry& entry);
+
+/// Outcome of `library_entry_from_inspection`. `entry` is only filled when
+/// `ok` is true; `error` is user-facing and actionable.
+struct LibraryEntryBuild {
+    bool ok = false;
+    std::string error;
+    GameLibraryEntry entry;
+};
+
+/// Builds a library record from a finished APK inspection.
+///
+/// Requires a successful inspection with a readable manifest, because the
+/// package id keys the record. A split part or a split bundle is refused for
+/// now: parts share the base package id and the split install flow does not
+/// exist yet. `display_name` is left empty because the manifest label is not
+/// extracted; the UI falls back to the package id. `source_apk`, `source_bytes`
+/// and `added_at_utc` are supplied by the caller, and compatibility stays
+/// `Unverified` until testing says otherwise.
+[[nodiscard]] LibraryEntryBuild library_entry_from_inspection(
+    const packages::ApkInspection& inspection, std::string source_apk,
+    std::uint64_t source_bytes, std::string added_at_utc);
 
 enum class LibraryLoadStatus {
     /// No entry file exists for that package id.

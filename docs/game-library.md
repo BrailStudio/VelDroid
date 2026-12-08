@@ -84,6 +84,22 @@ non-positive SDK levels. It warns when native code was seen but no ABI was
 recorded, when a `Tested` entry has no tested VelDroid version, and when an
 `Incompatible` entry lists no reason.
 
+## Building a record from an APK
+
+`library_entry_from_inspection(inspection, source_apk, source_bytes,
+added_at_utc)` maps an `ApkInspection` from `veldroid_packages` to an entry. It:
+
+- copies the package id, `versionCode`, `versionName` and numeric min/target SDK;
+- records `x86_64` when present, otherwise the first native ABI, and sets
+  `has_native_code` from the inspection;
+- leaves `display_name` empty (the manifest label is not extracted yet) and
+  `compatibility` at `unverified`;
+- refuses a failed inspection, a missing or unparseable manifest (there is no
+  package id to key the record), a split part, and a split bundle.
+
+The caller supplies the source path, byte count and timestamp. The library layer
+never reads the clock or re-opens the APK.
+
 ## Limits
 
 - No signature verification, no resource-reference resolution and no real-APK

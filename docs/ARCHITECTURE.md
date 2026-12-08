@@ -52,7 +52,7 @@ claim that every component exists.
 | `veldroid_core` | Hardware model, configuration schema/store, profile advisor, logging/diagnostics | yes |
 | `veldroid_virtualization` | QEMU argv planning, accelerator selection, process containment | yes |
 | `veldroid_graphics` | Renderer catalog, selection, honest labels | yes |
-| `veldroid_gaming` | Keymap schema, validation, conflicts, input state, game library records | yes |
+| `veldroid_gaming` | Keymap schema, validation, conflicts, input state, game library records (built from `veldroid_packages` inspection) | yes |
 | `veldroid_protocol` | Guest control-channel framing, envelopes, payload validation | yes |
 | `veldroid_packages` | ZIP reading and decompression, APK ABI inspection, binary manifest parsing | yes |
 | `apps/desktop` | Qt Quick shell | manual |

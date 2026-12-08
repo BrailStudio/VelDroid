@@ -171,8 +171,7 @@ bool read_type_entry(std::span<const std::uint8_t> data, const Chunk& chunk,
 
     const std::size_t entry_size = read_u16(&data[entry_offset_absolute]);
     const std::uint16_t entry_flags = read_u16(&data[entry_offset_absolute + 2]);
-    if (entry_size < 8 || entry_size > chunk_end - entry_offset_absolute ||
-        chunk_end - entry_offset_absolute - entry_size < 8) {
+    if (entry_size < 8 || entry_size > chunk_end - entry_offset_absolute) {
         error = "A resource entry has an invalid size.";
         return false;
     }
@@ -181,6 +180,11 @@ bool read_type_entry(std::span<const std::uint8_t> data, const Chunk& chunk,
     if ((entry_flags & kEntryFlagComplex) != 0) {
         // Map/array entry: not a string value.
         return true;
+    }
+
+    if (chunk_end - entry_offset_absolute - entry_size < 8) {
+        error = "A resource entry has an invalid size.";
+        return false;
     }
 
     const std::size_t value_offset = entry_offset_absolute + entry_size;

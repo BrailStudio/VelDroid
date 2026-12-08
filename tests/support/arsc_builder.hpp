@@ -91,7 +91,7 @@ inline std::vector<std::uint8_t> arsc_type_chunk(std::uint8_t type_id, bool defa
         entry_offsets.push_back(cursor);
 
         std::vector<std::uint8_t> entry;
-        arsc_put_u16(entry, 16U); // ResTable_entry size
+        arsc_put_u16(entry, complex[index] ? 16U : 8U); // ResTable_entry size
         arsc_put_u16(entry, complex[index] ? 1U : 0U);
         arsc_put_u32(entry, 0U); // key index
         if (complex[index]) {
@@ -190,20 +190,23 @@ inline std::vector<std::uint8_t> build_arsc(const std::vector<ArscTypeChunk>& ch
         data_types.push_back(std::move(types));
     }
 
-    std::vector<std::uint8_t> inner = arsc_string_pool(globals);
+    std::vector<std::uint8_t> package_inner;
     for (std::size_t index = 0; index < chunks.size(); ++index) {
         const auto chunk = arsc_type_chunk(type_id, chunks[index].default_config, encoding,
                                            indices[index], complex_flags[index],
                                            data_types[index]);
-        inner.insert(inner.end(), chunk.begin(), chunk.end());
+        package_inner.insert(package_inner.end(), chunk.begin(), chunk.end());
     }
 
-    const auto package = arsc_package(package_id, inner);
+    const auto strings = arsc_string_pool(globals);
+    const auto package = arsc_package(package_id, package_inner);
 
     std::vector<std::uint8_t> out;
     arsc_put_u16(out, 0x0002U); // RES_TABLE_TYPE
     arsc_put_u16(out, 12U);
-    arsc_put_u32(out, static_cast<std::uint32_t>(12U + package.size()));
+    arsc_put_u32(out, static_cast<std::uint32_t>(12U + strings.size() + package.size()));
+    arsc_put_u32(out, 1U); // package count
+    out.insert(out.end(), strings.begin(), strings.end());
     out.insert(out.end(), package.begin(), package.end());
     return out;
 }

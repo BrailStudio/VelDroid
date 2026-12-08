@@ -167,10 +167,13 @@ data-loss defects.
 17. ~~Build library records from APK inspection~~ —
     `library_entry_from_inspection` maps `ApkInspection` and `ManifestInfo` into
     a `GameLibraryEntry`, prefers x86_64, refuses split parts/bundles and missing
-    manifests, and keeps compatibility `Unverified`. `add_apk_to_library` runs the
+    manifests, and keeps compatibility `Unverified`. A literal
+    `<application android:label>` becomes `display_name`; an unresolved
+    `@string/...` label stays empty. `add_apk_to_library` runs the
     whole host-side add (size, inspection, conversion, atomic save) and returns
     inspection warnings even on failure. Tested end to end with synthetic APKs.
-    The desktop "Add APK" flow and install transport are still missing.
+    The desktop "Add APK" flow, resource-reference resolution and install
+    transport are still missing.
 18. ~~Persist keymap profiles~~ — `KeymapStore` owns
     `Keymaps\<game_id>\<profile>.json` under an exclusive lock, uses the shared
     atomic writer, refuses unsafe game ids and profile names (including Windows

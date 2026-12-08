@@ -15,6 +15,7 @@ using veldroid::test::AxmlElement;
 using veldroid::test::AxmlOptions;
 using veldroid::test::build_axml;
 using veldroid::test::int_attribute;
+using veldroid::test::reference_attribute;
 using veldroid::test::string_attribute;
 
 namespace {
@@ -94,6 +95,49 @@ TEST(AndroidManifest, WithoutUsesSdkLeavesSdkLevelsEmpty) {
     ASSERT_TRUE(result.ok) << result.error;
     EXPECT_TRUE(result.manifest.min_sdk.empty());
     EXPECT_TRUE(result.manifest.target_sdk.empty());
+}
+
+TEST(AndroidManifest, ReadsALiteralApplicationLabel) {
+    AxmlElement manifest = basic_manifest();
+    AxmlElement application;
+    application.name = "application";
+    application.attributes = {
+        string_attribute(kAndroid, "label", "Example Game", packages::kAndroidAttrLabel)};
+    manifest.children.push_back(application);
+
+    const auto result = parse(build_axml(manifest));
+
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.manifest.label, "Example Game");
+    EXPECT_TRUE(result.warnings.empty());
+}
+
+TEST(AndroidManifest, LeavesAnUnresolvedApplicationLabelEmpty) {
+    AxmlElement manifest = basic_manifest();
+    AxmlElement application;
+    application.name = "application";
+    application.attributes = {
+        reference_attribute(kAndroid, "label", 0x7F0E0000U, packages::kAndroidAttrLabel)};
+    manifest.children.push_back(application);
+
+    const auto result = parse(build_axml(manifest));
+
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_TRUE(result.manifest.label.empty());
+    EXPECT_TRUE(has_warning(result, "label is a resource reference"));
+}
+
+TEST(AndroidManifest, IgnoresALabelInTheWrongNamespace) {
+    AxmlElement manifest = basic_manifest();
+    AxmlElement application;
+    application.name = "application";
+    application.attributes = {string_attribute("", "label", "Not Android")};
+    manifest.children.push_back(application);
+
+    const auto result = parse(build_axml(manifest));
+
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_TRUE(result.manifest.label.empty());
 }
 
 TEST(AndroidManifest, KeepsSdkCodenameWhenTheValueIsAString) {

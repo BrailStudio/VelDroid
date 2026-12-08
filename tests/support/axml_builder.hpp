@@ -12,6 +12,7 @@ namespace veldroid::test {
 enum class AxmlValueKind {
     String,
     Int,
+    Reference,
 };
 
 struct AxmlAttribute {
@@ -245,6 +246,12 @@ inline std::vector<std::uint8_t> build_attribute(const AxmlAttribute& attribute,
         out.push_back(0);
         out.push_back(0x03U);
         append_u32(out, value_index);
+    } else if (attribute.kind == AxmlValueKind::Reference) {
+        append_u32(out, 0xFFFFFFFFU);
+        append_u16(out, 8);
+        out.push_back(0);
+        out.push_back(0x01U);
+        append_u32(out, static_cast<std::uint32_t>(attribute.int_value));
     } else {
         append_u32(out, 0xFFFFFFFFU);
         append_u16(out, 8);
@@ -359,6 +366,19 @@ inline AxmlAttribute int_attribute(std::string name_space, std::string name,
     attribute.name = std::move(name);
     attribute.kind = AxmlValueKind::Int;
     attribute.int_value = value;
+    attribute.resource_id = resource_id;
+    return attribute;
+}
+
+/// A `@...` typed resource reference. No raw string is written, which mirrors a
+/// real manifest that points at a resource instead of a literal.
+inline AxmlAttribute reference_attribute(std::string name_space, std::string name,
+                                         std::uint32_t value, std::uint32_t resource_id = 0) {
+    AxmlAttribute attribute;
+    attribute.ns = std::move(name_space);
+    attribute.name = std::move(name);
+    attribute.kind = AxmlValueKind::Reference;
+    attribute.int_value = static_cast<std::int32_t>(value);
     attribute.resource_id = resource_id;
     return attribute;
 }

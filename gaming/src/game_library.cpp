@@ -269,6 +269,7 @@ LibraryEntryBuild library_entry_from_inspection(const packages::ApkInspection& i
     }
 
     build.entry.package_id = manifest.package_name;
+    build.entry.display_name = manifest.label;
     build.entry.version_name = manifest.version_name;
     if (manifest.version_code.has_value()) {
         build.entry.version_code = *manifest.version_code;

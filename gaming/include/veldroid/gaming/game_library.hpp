@@ -73,8 +73,9 @@ struct LibraryEntryBuild {
 /// Requires a successful inspection with a readable manifest, because the
 /// package id keys the record. A split part or a split bundle is refused for
 /// now: parts share the base package id and the split install flow does not
-/// exist yet. `display_name` is left empty because the manifest label is not
-/// extracted; the UI falls back to the package id. `source_apk`, `source_bytes`
+/// exist yet. `display_name` is the manifest's literal application label and
+/// stays empty when the label is absent or is an unresolved resource
+/// reference; the UI falls back to the package id. `source_apk`, `source_bytes`
 /// and `added_at_utc` are supplied by the caller, and compatibility stays
 /// `Unverified` until testing says otherwise.
 [[nodiscard]] LibraryEntryBuild library_entry_from_inspection(

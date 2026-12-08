@@ -90,6 +90,12 @@ std::vector<std::uint8_t> sample_manifest() {
     };
     manifest.children.push_back(std::move(sdk));
 
+    veldroid::test::AxmlElement application;
+    application.name = "application";
+    application.attributes = {veldroid::test::string_attribute(
+        kAndroid, "label", "Example Game", packages::kAndroidAttrLabel)};
+    manifest.children.push_back(std::move(application));
+
     return veldroid::test::build_axml(manifest);
 }
 
@@ -465,6 +471,7 @@ TEST(GameLibrary, BuildsAnEntryFromARealApk) {
     ASSERT_TRUE(built.ok) << built.error;
 
     EXPECT_EQ(built.entry.package_id, "com.example.game");
+    EXPECT_EQ(built.entry.display_name, "Example Game");
     EXPECT_EQ(built.entry.version_code, 7);
     EXPECT_EQ(built.entry.version_name, "1.2.3");
     ASSERT_TRUE(built.entry.min_sdk.has_value());
@@ -494,6 +501,7 @@ TEST(GameLibrary, AddsAnApkToTheLibrary) {
     ASSERT_TRUE(added.entry.has_value());
     EXPECT_TRUE(added.warnings.empty());
     EXPECT_EQ(added.entry->package_id, "com.example.game");
+    EXPECT_EQ(added.entry->display_name, "Example Game");
     EXPECT_EQ(added.entry->source_bytes, archive.size());
 
     const auto loaded = store->load("com.example.game");

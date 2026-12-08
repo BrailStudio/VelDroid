@@ -25,11 +25,12 @@ UI do not exist yet.
   parts. Split installs are a documented flow in the product, but only the
   inspection half is implemented here.
 - `parse_android_manifest()` reads Android binary XML and returns the package
-  name, version code/name, `<uses-sdk>` levels or codenames, and the split name.
-  Attribute names are resolved by name and namespace, with `android.R.attr`
-  resource IDs as a fallback for obfuscated manifests. UTF-8 and UTF-16 string
-  pools are supported. The input is bounds checked and rejected on malformed
-  chunks or out-of-range indices.
+  name, version code/name, a literal `<application android:label>`, `<uses-sdk>`
+  levels or codenames, and the split name. Attribute names are resolved by name
+  and namespace, with `android.R.attr` resource IDs as a fallback for obfuscated
+  manifests. A label that points at a resource is left empty and reported.
+  UTF-8 and UTF-16 string pools are supported. The input is bounds checked and
+  rejected on malformed chunks or out-of-range indices.
 
 ## Architecture policy
 

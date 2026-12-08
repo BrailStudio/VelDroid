@@ -493,6 +493,28 @@ void apply_uses_sdk_attributes(const std::vector<Attribute>& attributes,
     }
 }
 
+void apply_application_attributes(const std::vector<Attribute>& attributes,
+                                  const std::vector<std::string>& strings,
+                                  ManifestInfo& manifest,
+                                  std::vector<std::string>& warnings) {
+    for (const auto& attribute : attributes) {
+        if (!is_android_attribute(attribute, "label", kAndroidAttrLabel)) {
+            continue;
+        }
+        if (attribute.type == kTypeString) {
+            manifest.label = strings[attribute.data];
+            if (manifest.label.empty()) {
+                warnings.push_back("The application label is empty and was ignored.");
+            }
+        } else if (attribute.type == kTypeReference) {
+            warnings.push_back(
+                "The application label is a resource reference and could not be resolved.");
+        } else {
+            warnings.push_back("The application label is not a string and was ignored.");
+        }
+    }
+}
+
 bool valid_package_name(std::string_view name, std::string& error) {
     if (name.empty()) {
         error = "The manifest declares no package name.";
@@ -593,6 +615,9 @@ ManifestParseResult parse_android_manifest(std::span<const std::uint8_t> bytes) 
                 }
                 found_uses_sdk = true;
                 apply_uses_sdk_attributes(attributes, strings, result.manifest, result.warnings);
+            } else if (name == "application" && depth == 1) {
+                apply_application_attributes(attributes, strings, result.manifest,
+                                             result.warnings);
             }
             ++depth;
         } else if (chunk.type == kEndElementChunkType) {

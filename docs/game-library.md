@@ -50,8 +50,9 @@ save leaves the previous record untouched.
 }
 ```
 
-- `display_name` is empty when the manifest carried no label. The UI falls back
-  to `package_id`; the store never invents a name.
+- `display_name` is the manifest's literal `<application android:label>`. It is
+  empty when the label is absent or is an unresolved `@string/...` reference. The
+  UI falls back to `package_id`; the store never invents a name.
 - `abi` is the native ABI directory seen in the APK, not a guarantee that the
   game runs. Empty means no native libraries or an unknown ABI.
 - `source_apk` and `source_bytes` describe the file the user picked. They are
@@ -92,7 +93,8 @@ added_at_utc)` maps an `ApkInspection` from `veldroid_packages` to an entry. It:
 - copies the package id, `versionCode`, `versionName` and numeric min/target SDK;
 - records `x86_64` when present, otherwise the first native ABI, and sets
   `has_native_code` from the inspection;
-- leaves `display_name` empty (the manifest label is not extracted yet) and
+- copies the literal application label to `display_name` when the manifest has
+  one, leaves it empty for an unresolved resource reference, and keeps
   `compatibility` at `unverified`;
 - refuses a failed inspection, a missing or unparseable manifest (there is no
   package id to key the record), a split part, and a split bundle.

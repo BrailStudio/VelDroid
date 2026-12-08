@@ -172,11 +172,11 @@ TEST(ResourceTable, NonTableChunkReportsAnError) {
     EXPECT_NE(result.error.find("resource table"), std::string::npos);
 }
 
-TEST(ResourceTable, TableWithoutPackageReportsAnError) {
+TEST(ResourceTable, EmptyPackageHasNoEntry) {
     const auto table = build_arsc({});
 
     const auto result = lookup(table, kLabelId);
 
     EXPECT_FALSE(result.resolved);
-    EXPECT_NE(result.error.find("no package"), std::string::npos);
+    EXPECT_TRUE(result.error.empty());
 }

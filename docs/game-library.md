@@ -110,9 +110,11 @@ when any step fails. The source path is stored as UTF-8.
 
 ## Limits
 
-- No signature verification, no resource-reference resolution and no real-APK
-  corpus: the fields come from `inspect_apk_file()`, with the same warnings and
-  gaps described in `docs/apk-install.md`.
+- No signature verification and no real-APK corpus. The inspection path does not
+  resolve resource references yet: `resolve_string_resource()` can read a
+  `resources.arsc` table, but it is not wired into `inspect_apk_file()`, so the
+  fields come from `inspect_apk_file()` with the same warnings and gaps described
+  in `docs/apk-install.md`.
 - No install transport, progress, cancellation or rollback.
 - No UI: `MyGamesPage.qml` still renders placeholder rows.
 - No clock and no file locking beyond the writer lock; callers serialise access.

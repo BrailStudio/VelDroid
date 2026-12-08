@@ -5,6 +5,8 @@ veldroid_add_library(
     SOURCES
         src/android_manifest.cpp
         src/apk_inspector.cpp
+        src/res_chunk.cpp
+        src/resource_table.cpp
         src/zip_archive.cpp
 )
 

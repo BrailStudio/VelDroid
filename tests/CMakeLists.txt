@@ -36,6 +36,7 @@ add_executable(
     test_profile_advisor.cpp
     test_qemu_command_builder.cpp
     test_renderer_manager.cpp
+    test_resource_table.cpp
     test_touch_mapper.cpp
     test_zip_archive.cpp
 )

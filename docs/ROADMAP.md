@@ -172,11 +172,19 @@ data-loss defects.
     `@string/...` label stays empty. `add_apk_to_library` runs the
     whole host-side add (size, inspection, conversion, atomic save) and returns
     inspection warnings even on failure. Tested end to end with synthetic APKs.
-    The desktop "Add APK" flow, resource-reference resolution and install
-    transport are still missing.
+    The desktop "Add APK" flow, wiring the new `resources.arsc` reader into
+    inspection and install transport are still missing.
 18. ~~Persist keymap profiles~~ — `KeymapStore` owns
     `Keymaps\<game_id>\<profile>.json` under an exclusive lock, uses the shared
     atomic writer, refuses unsafe game ids and profile names (including Windows
     device names), reports `NotFound`/`Loaded`/`Invalid`/`NewerSchema`, and
     deletes the per-game directory when the last profile goes away. No UI is
     bound to it yet and no migration history exists.
+19. ~~Read string resources from `resources.arsc`~~ —
+    `resolve_string_resource()` resolves one `TYPE_STRING` entry from a compiled
+    resource table, bounds checks every chunk, supports sparse and 16-bit entry
+    offsets and prefers the default configuration over the first alternative
+    one. Complex entries, non-string values, missing entries and malformed tables
+    stay unresolved. Unit tested with a synthetic table builder. The reader is
+    not called by `inspect_apk_file()` yet, so `@string/...` labels and version
+    names still stay empty during inspection.

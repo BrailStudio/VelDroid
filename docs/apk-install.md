@@ -31,6 +31,12 @@ UI do not exist yet.
   manifests. A label that points at a resource is left empty and reported.
   UTF-8 and UTF-16 string pools are supported. The input is bounds checked and
   rejected on malformed chunks or out-of-range indices.
+- `resolve_string_resource()` reads a compiled `resources.arsc` table and
+  resolves one `TYPE_STRING` entry for a resource id. It bounds-checks every
+  chunk, supports the sparse and 16-bit entry offset encodings, and prefers the
+  default configuration over the first alternative configuration. Complex
+  (map/array) entries, non-string values and missing entries are reported as
+  unresolved rather than guessed. `inspect_apk_file()` does not call it yet.
 
 ## Architecture policy
 
@@ -79,7 +85,12 @@ rather than assume.
   still returns an ABI verdict without package metadata. Do not show an empty
   package name; show the warning instead.
 - Resource references (for example `versionName="@string/app_name"`) are not
-  resolved; they are reported as warnings and left empty.
+  resolved by the inspection path; `version_name` and the application label stay
+  empty and the label is reported as a warning. A standalone
+  `resolve_string_resource()` reader for `resources.arsc` exists, but reading the
+  table from the APK and substituting references is not wired up yet. That reader
+  only resolves `TYPE_STRING` entries; references to other resources, complex
+  entries and malformed tables stay unresolved.
 - APK signatures are not verified. Do not present an inspected package as
   trusted.
 - Local headers are checked for signature and bounds, but entry names are not

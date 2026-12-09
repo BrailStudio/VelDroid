@@ -154,8 +154,8 @@ data-loss defects.
     output cap, and `inspect_apk_file` attaches `ManifestInfo` when
     `AndroidManifest.xml` parses. A manifest that cannot be read degrades to an
     ABI-only result plus a warning. Unit tested with synthetic archives;
-    signature verification, resource-reference resolution and the install
-    transport are still missing.
+    signature verification, split-part manifests and the install transport are
+    still missing.
 16. ~~Persist "My Games" records atomically~~ — `GameLibraryEntry` (schema 1)
     stores inspection metadata and an `Unverified` compatibility default in one
     JSON file per package. `GameLibraryStore` lists, loads, saves and removes
@@ -167,13 +167,13 @@ data-loss defects.
 17. ~~Build library records from APK inspection~~ —
     `library_entry_from_inspection` maps `ApkInspection` and `ManifestInfo` into
     a `GameLibraryEntry`, prefers x86_64, refuses split parts/bundles and missing
-    manifests, and keeps compatibility `Unverified`. A literal
-    `<application android:label>` becomes `display_name`; an unresolved
-    `@string/...` label stays empty. `add_apk_to_library` runs the
+    manifests, and keeps compatibility `Unverified`. The application label
+    becomes `display_name`; inspection resolves a `@string/...` label from
+    `resources.arsc` when possible, and it otherwise stays empty.
+    `add_apk_to_library` runs the
     whole host-side add (size, inspection, conversion, atomic save) and returns
     inspection warnings even on failure. Tested end to end with synthetic APKs.
-    The desktop "Add APK" flow, wiring the new `resources.arsc` reader into
-    inspection and install transport are still missing.
+    The desktop "Add APK" flow and install transport are still missing.
 18. ~~Persist keymap profiles~~ — `KeymapStore` owns
     `Keymaps\<game_id>\<profile>.json` under an exclusive lock, uses the shared
     atomic writer, refuses unsafe game ids and profile names (including Windows

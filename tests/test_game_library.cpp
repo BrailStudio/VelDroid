@@ -1,3 +1,4 @@
+#include "support/arsc_builder.hpp"
 #include "support/axml_builder.hpp"
 #include "support/temp_directory.hpp"
 #include "support/zip_builder.hpp"
@@ -97,6 +98,47 @@ std::vector<std::uint8_t> sample_manifest() {
     manifest.children.push_back(std::move(application));
 
     return veldroid::test::build_axml(manifest);
+}
+
+/// Same APK manifest, but the application label is a `@string/...` reference
+/// instead of a literal. `resources.arsc` supplies the value.
+std::vector<std::uint8_t> referenced_label_manifest(std::uint32_t label_id) {
+    constexpr const char* kAndroid = "http://schemas.android.com/apk/res/android";
+
+    veldroid::test::AxmlElement manifest;
+    manifest.name = "manifest";
+    manifest.attributes = {
+        veldroid::test::string_attribute("", "package", "com.example.game"),
+        veldroid::test::int_attribute(kAndroid, "versionCode", 7,
+                                      packages::kAndroidAttrVersionCode),
+        veldroid::test::string_attribute(kAndroid, "versionName", "1.2.3",
+                                         packages::kAndroidAttrVersionName),
+    };
+
+    veldroid::test::AxmlElement sdk;
+    sdk.name = "uses-sdk";
+    sdk.attributes = {
+        veldroid::test::int_attribute(kAndroid, "minSdkVersion", 24,
+                                      packages::kAndroidAttrMinSdkVersion),
+        veldroid::test::int_attribute(kAndroid, "targetSdkVersion", 35,
+                                      packages::kAndroidAttrTargetSdkVersion),
+    };
+    manifest.children.push_back(std::move(sdk));
+
+    veldroid::test::AxmlElement application;
+    application.name = "application";
+    application.attributes = {veldroid::test::reference_attribute(
+        kAndroid, "label", label_id, packages::kAndroidAttrLabel)};
+    manifest.children.push_back(std::move(application));
+
+    return veldroid::test::build_axml(manifest);
+}
+
+std::vector<std::uint8_t> label_resource_table(std::string label) {
+    veldroid::test::ArscTypeChunk chunk;
+    chunk.default_config = true;
+    chunk.entries.push_back(veldroid::test::ArscEntry{std::move(label)});
+    return veldroid::test::build_arsc({chunk});
 }
 
 packages::ApkInspection sample_inspection() {
@@ -508,6 +550,32 @@ TEST(GameLibrary, AddsAnApkToTheLibrary) {
     ASSERT_EQ(loaded.status, LibraryLoadStatus::Loaded) << loaded.error;
     EXPECT_EQ(loaded.entry->version_name, "1.2.3");
     EXPECT_EQ(loaded.entry->added_at_utc, "2026-12-08T01:00:00Z");
+}
+
+TEST(GameLibrary, ResolvesAReferencedLabelFromResources) {
+    constexpr std::uint32_t kLabelId = 0x7F010000U;
+    const auto manifest = referenced_label_manifest(kLabelId);
+    const auto table = label_resource_table("Referenced Game");
+    const std::vector<ZipFixtureEntry> entries = {
+        ZipFixtureEntry{"AndroidManifest.xml", static_cast<std::uint32_t>(manifest.size()),
+                        manifest, true},
+        ZipFixtureEntry{"resources.arsc", static_cast<std::uint32_t>(table.size()), table},
+        ZipFixtureEntry{"lib/x86_64/libgame.so", 4U, {1U, 2U, 3U, 4U}},
+    };
+    const auto archive = build_zip(entries);
+    const TemporaryFile file("veldroid_referenced_label.apk", archive);
+
+    const auto inspection = packages::inspect_apk_file(file.path());
+    ASSERT_TRUE(inspection.ok) << inspection.error;
+    ASSERT_TRUE(inspection.manifest.has_value());
+    EXPECT_TRUE(inspection.warnings.empty());
+
+    const auto built = veldroid::gaming::library_entry_from_inspection(
+        inspection, file.path().string(), archive.size(), "2026-12-08T00:00:00Z");
+    ASSERT_TRUE(built.ok) << built.error;
+    EXPECT_EQ(built.entry.display_name, "Referenced Game");
+    EXPECT_EQ(built.entry.version_name, "1.2.3");
+    EXPECT_EQ(built.entry.compatibility, CompatibilityStatus::Unverified);
 }
 
 TEST(GameLibrary, AddApkReportsAMissingFile) {

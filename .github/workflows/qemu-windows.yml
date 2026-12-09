@@ -59,7 +59,7 @@ jobs:
           $bash = "C:\msys64\usr\bin\bash.exe"
           & $bash -lc "pacman -Sy --needed --noconfirm"
           if ($LASTEXITCODE -ne 0) { throw "pacman -Sy failed" }
-          & $bash -lc "pacman -S --needed --noconfirm git make diffutils pkgconf tar xz python perl mingw-w64-x86_64-toolchain mingw-w64-x86_64-meson mingw-w64-x86_64-ninja mingw-w64-x86_64-python mingw-w64-x86_64-glib2 mingw-w64-x86_64-pixman mingw-w64-x86_64-zlib mingw-w64-x86_64-libiconv mingw-w64-x86_64-gettext mingw-w64-x86_64-pcre2 mingw-w64-x86_64-libffi"
+          & $bash -lc "pacman -S --needed --noconfirm git make diffutils pkgconf tar xz python perl mingw-w64-x86_64-toolchain mingw-w64-x86_64-meson mingw-w64-x86_64-ninja mingw-w64-x86_64-python mingw-w64-x86_64-glib2 mingw-w64-x86_64-pixman mingw-w64-x86_64-zlib mingw-w64-x86_64-libiconv mingw-w64-x86_64-gettext mingw-w64-x86_64-pcre2 mingw-w64-x86_64-libffi mingw-w64-x86_64-SDL2"
           if ($LASTEXITCODE -ne 0) { throw "pacman package install failed" }
 
       - name: Unpack the source and stage the WHPX SDK pieces
@@ -174,6 +174,17 @@ jobs:
             }
           }
           Write-Output "All required devices present"
+
+          & $exe -display help 2>&1 | Tee-Object C:\q\logs\displays.txt
+          if (-not (Select-String -Path C:\q\logs\displays.txt -Pattern '^\s*sdl\s*$' -Quiet)) {
+            throw "-display sdl is not available; the launch planner would fail at runtime"
+          }
+
+          & $exe -audiodev help 2>&1 | Tee-Object C:\q\logs\audiodevs.txt
+          if (-not (Select-String -Path C:\q\logs\audiodevs.txt -Pattern '^\s*dsound\s*$' -Quiet)) {
+            throw "-audiodev dsound is not available; audio-enabled instances would fail"
+          }
+          Write-Output "SDL display and DirectSound backend present"
 
       - name: Write provenance
         shell: pwsh

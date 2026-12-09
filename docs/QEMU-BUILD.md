@@ -59,8 +59,16 @@ pacman -S --needed git make diffutils pkgconf \
   mingw-w64-x86_64-ninja \
   mingw-w64-x86_64-pixman \
   mingw-w64-x86_64-libpng \
-  mingw-w64-x86_64-glfw
+  mingw-w64-x86_64-SDL2 \
+  mingw-w64-x86_64-glib2 \
+  mingw-w64-x86_64-zlib \
+  mingw-w64-x86_64-libiconv
 ```
+
+MSYS2 no longer ships a `libslirp` package for MinGW. `--enable-slirp` therefore
+falls back to QEMU's bundled slirp subproject, which needs network access during
+configure. Record whether the wrap or a system library was used; they are not the
+same artifact.
 
 Then point the compiler at the Windows SDK for the WHPX headers and library.
 The exact include/lib directories depend on the installed SDK version; record
@@ -119,6 +127,11 @@ Run these against the built binary, from a normal PowerShell prompt:
 # Every device below is required by the launch planner.
 .\qemu-system-x86_64.exe -device help |
   Select-String -Pattern 'virtio-gpu-pci|virtio-tablet-pci|virtio-keyboard-pci|virtio-net-pci|intel-hda'
+
+# The windowed planner uses SDL and the audio-enabled planner uses DirectSound.
+# A build without either starts and then fails on the first real launch.
+.\qemu-system-x86_64.exe -display help
+.\qemu-system-x86_64.exe -audiodev help
 ```
 
 Record the output in the issue. Then boot a disposable guest and confirm:

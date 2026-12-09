@@ -38,7 +38,7 @@ std::string sanitize_name(std::string value) {
             ch = ' ';
         }
     }
-    if (value.empty()) {
+    if (value.find_first_not_of(' ') == std::string::npos) {
         return "VelDroid";
     }
     return value;

@@ -86,6 +86,7 @@ cmake --build --preset desktop
 - `docs/ROADMAP.md` — milestones M1–M7 mapped to the PRD
 - `docs/BUILDING.md` — prerequisites and presets
 - `docs/QEMU-BUILD.md` — draft pinned QEMU/WHPX build plan (M1)
+- `docs/GUEST-IMAGE.md` — guest image routes, boot evidence and provenance rules (M1)
 - `docs/BENCHMARKING.md` — benchmark schema, commands and limits
 - `docs/guest-protocol.md` — host/guest control protocol v1
 - `docs/logging-and-diagnostics.md` — log format, redaction, rotation and support bundles

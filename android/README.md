@@ -1,7 +1,9 @@
 # Android guest
 
 The guest is intended to be a legally distributable, AOSP-derived x86_64 Android
-image with VelDroid guest utilities. Nothing here is built yet.
+image with VelDroid guest utilities. Nothing here is built yet. The candidate
+routes, the device-model problem and the boot evidence to collect are in
+`docs/GUEST-IMAGE.md`; read that before starting a build.
 
 ## Required capabilities (PRD 6.3)
 

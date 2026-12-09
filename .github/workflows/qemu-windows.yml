@@ -59,7 +59,7 @@ jobs:
           $bash = "C:\msys64\usr\bin\bash.exe"
           & $bash -lc "pacman -Sy --needed --noconfirm"
           if ($LASTEXITCODE -ne 0) { throw "pacman -Sy failed" }
-          & $bash -lc "pacman -S --needed --noconfirm git make diffutils pkgconf tar xz python perl mingw-w64-x86_64-toolchain mingw-w64-x86_64-meson mingw-w64-x86_64-ninja mingw-w64-x86_64-python mingw-w64-x86_64-glib2 mingw-w64-x86_64-pixman mingw-w64-x86_64-zlib mingw-w64-x86_64-libiconv mingw-w64-x86_64-libslirp mingw-w64-x86_64-gettext mingw-w64-x86_64-pcre2 mingw-w64-x86_64-libffi"
+          & $bash -lc "pacman -S --needed --noconfirm git make diffutils pkgconf tar xz python perl mingw-w64-x86_64-toolchain mingw-w64-x86_64-meson mingw-w64-x86_64-ninja mingw-w64-x86_64-python mingw-w64-x86_64-glib2 mingw-w64-x86_64-pixman mingw-w64-x86_64-zlib mingw-w64-x86_64-libiconv mingw-w64-x86_64-gettext mingw-w64-x86_64-pcre2 mingw-w64-x86_64-libffi"
           if ($LASTEXITCODE -ne 0) { throw "pacman package install failed" }
 
       - name: Unpack the source and stage the WHPX SDK pieces

@@ -1,0 +1,232 @@
+name: QEMU Windows probe
+
+# Manual only. This job tries the recipe in docs/QEMU-BUILD.md on a GitHub-hosted
+# Windows runner and records what actually happened. It is not part of CI:
+# a QEMU rebuild takes tens of minutes and is not needed for every commit.
+#
+# Success means a WHPX-enabled qemu-system-x86_64.exe exists and its capability
+# output was captured. Failure is still useful: the uploaded logs become the
+# next entry in the failure log in docs/QEMU-BUILD.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      qemu_version:
+        description: QEMU release version to pin
+        required: true
+        default: "11.1.4"
+      expected_sha256:
+        description: Expected SHA-256 of qemu-<version>.tar.xz (empty = record the hash only)
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: MSYS2 MinGW build with WHPX
+    runs-on: windows-2022
+    timeout-minutes: 180
+
+    env:
+      QEMU_VERSION: ${{ inputs.qemu_version }}
+      EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the pinned QEMU source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ProgressPreference = "SilentlyContinue"
+          $url = "https://download.qemu.org/qemu-$env:QEMU_VERSION.tar.xz"
+          New-Item -ItemType Directory -Force -Path C:\qemu-dl | Out-Null
+          Write-Output "URL $url"
+          curl.exe -L --fail --retry 3 --retry-delay 5 -o C:\qemu-dl\qemu.tar.xz $url
+          $hash = (Get-FileHash -Algorithm SHA256 C:\qemu-dl\qemu.tar.xz).Hash.ToLower()
+          Write-Output "SHA256 $hash"
+          $hash | Out-File -Encoding ascii C:\qemu-dl\qemu.tar.xz.sha256
+          if ($env:EXPECTED_SHA256 -ne "" -and $hash -ne $env:EXPECTED_SHA256.ToLower()) {
+            throw "Source hash mismatch: expected $env:EXPECTED_SHA256, got $hash"
+          }
+
+      - name: Install MSYS2 build dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $bash = "C:\msys64\usr\bin\bash.exe"
+          & $bash -lc "pacman -Sy --needed --noconfirm"
+          if ($LASTEXITCODE -ne 0) { throw "pacman -Sy failed" }
+          & $bash -lc "pacman -S --needed --noconfirm git make diffutils pkgconf tar xz python perl mingw-w64-x86_64-toolchain mingw-w64-x86_64-meson mingw-w64-x86_64-ninja mingw-w64-x86_64-python mingw-w64-x86_64-glib2 mingw-w64-x86_64-pixman mingw-w64-x86_64-zlib mingw-w64-x86_64-libiconv mingw-w64-x86_64-libslirp mingw-w64-x86_64-gettext mingw-w64-x86_64-pcre2 mingw-w64-x86_64-libffi"
+          if ($LASTEXITCODE -ne 0) { throw "pacman package install failed" }
+
+      - name: Unpack the source and stage the WHPX SDK pieces
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path C:\q | Out-Null
+          tar -xJf C:\qemu-dl\qemu.tar.xz -C C:\q
+          $source = "C:\q\qemu-$env:QEMU_VERSION"
+          if (-not (Test-Path "$source\configure")) { throw "QEMU source tree is missing" }
+
+          # WHPX headers and import library live in the Windows SDK, not in
+          # MinGW-w64. Copy only the pieces QEMU needs into a private directory
+          # so the MSVC SDK's windows.h does not shadow the MinGW one.
+          $kits = "C:\Program Files (x86)\Windows Kits\10"
+          $sdkVersion = Get-ChildItem "$kits\Include" -Directory |
+            Where-Object { $_.Name -match '^10\.' } |
+            Sort-Object { [version]$_.Name } |
+            Select-Object -Last 1
+          if ($null -eq $sdkVersion) { throw "No Windows 10 SDK found" }
+          Write-Output "Windows SDK $($sdkVersion.Name)"
+
+          $include = "C:\q\whpx-include"
+          $libDir = "C:\q\whpx-lib"
+          New-Item -ItemType Directory -Force -Path $include, $libDir | Out-Null
+          $um = "$($sdkVersion.FullName)\um"
+          foreach ($header in "WinHvPlatform.h", "WinHvEmulation.h", "winapifamily.h", "winpackagefamily.h") {
+            Copy-Item "$um\$header" $include
+          }
+          $sdkLib = "$kits\Lib\$($sdkVersion.Name)\um\x64\WinHvPlatform.lib"
+          Copy-Item $sdkLib "$libDir\WinHvPlatform.lib"
+          Copy-Item $sdkLib "$libDir\libWinHvPlatform.a"
+          Write-Output "WHPX SDK pieces staged"
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path C:\q\build, C:\q\logs | Out-Null
+          $bash = "C:\msys64\usr\bin\bash.exe"
+          $script = @'
+          set -euo pipefail
+          export PATH="/mingw64/bin:$PATH"
+          cd /c/q/build
+          ../qemu-$QEMU_VERSION/configure \
+            --prefix=C:/q/install \
+            --target-list=x86_64-softmmu \
+            --enable-whpx \
+            --enable-slirp \
+            --disable-docs \
+            --disable-tools \
+            --disable-guest-agent \
+            --disable-werror \
+            --extra-cflags="-IC:/q/whpx-include" \
+            --extra-ldflags="-LC:/q/whpx-lib" \
+            2>&1 | tee /c/q/logs/configure.log
+          '@
+          & $bash -lc $script
+          if ($LASTEXITCODE -ne 0) { throw "QEMU configure failed; see the uploaded configure.log" }
+
+      - name: Record the meson summary
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $bash = "C:\msys64\usr\bin\bash.exe"
+          & $bash -lc "cd /c/q/build && { meson configure 2>/dev/null || true; } > /c/q/logs/meson-configure.log && grep -E 'WHPX|Slirp|Target list|Host machine' /c/q/logs/configure.log || true"
+          Get-Content C:\q\logs\configure.log | Select-String -Pattern "WHPX" -Context 1,1
+
+      - name: Fail if WHPX was not enabled
+        shell: pwsh
+        run: |
+          $log = Get-Content C:\q\logs\configure.log -Raw
+          if ($log -notmatch "(?im)^\s*WHPX\s+YES\s*$") {
+            throw "Configure did not report WHPX YES. A TCG-only binary is not the artifact this project ships."
+          }
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $bash = "C:\msys64\usr\bin\bash.exe"
+          $script = @'
+          set -euo pipefail
+          export PATH="/mingw64/bin:$PATH"
+          cd /c/q/build
+          ninja 2>&1 | tee /c/q/logs/build.log
+          ninja install 2>&1 | tee /c/q/logs/install.log
+          '@
+          & $bash -lc $script
+          if ($LASTEXITCODE -ne 0) { throw "QEMU build failed; see the uploaded build.log" }
+
+      - name: Verify the binary
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = "C:\q\install\qemu-system-x86_64.exe"
+          if (-not (Test-Path $exe)) { throw "qemu-system-x86_64.exe was not installed" }
+          New-Item -ItemType Directory -Force -Path C:\q\logs | Out-Null
+
+          & $exe --version 2>&1 | Tee-Object C:\q\logs\version.txt
+          & $exe -accel help 2>&1 | Tee-Object C:\q\logs\accel.txt
+          if (-not (Select-String -Path C:\q\logs\accel.txt -Pattern '^\s*whpx\s*$' -Quiet)) {
+            throw "-accel help does not list whpx"
+          }
+
+          & $exe -device help 2>&1 | Out-File -Encoding utf8 C:\q\logs\devices.txt
+          $required = "virtio-gpu-pci", "virtio-tablet-pci", "virtio-keyboard-pci", "virtio-net-pci", "intel-hda"
+          $devices = Get-Content C:\q\logs\devices.txt -Raw
+          foreach ($name in $required) {
+            if ($devices -notmatch [regex]::Escape($name)) {
+              throw "Required device missing: $name"
+            }
+          }
+          Write-Output "All required devices present"
+
+      - name: Write provenance
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $hash = (Get-Content C:\qemu-dl\qemu.tar.xz.sha256 -Raw).Trim()
+          $exeHash = (Get-FileHash -Algorithm SHA256 C:\q\install\qemu-system-x86_64.exe).Hash.ToLower()
+          $compiler = & C:\msys64\mingw64\bin\gcc.exe --version | Select-Object -First 1
+          $sdk = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots' -ErrorAction SilentlyContinue).KitsRoot10
+          $meson = & C:\msys64\mingw64\bin\meson.exe --version
+          $lines = @(
+            "# QEMU Windows build record",
+            "",
+            "Produced by the manual ``QEMU Windows probe`` workflow. Not published as a",
+            "release artifact until the source offer and license files are attached.",
+            "",
+            "| Field | Value |",
+            "| --- | --- |",
+            "| QEMU version | $env:QEMU_VERSION |",
+            "| Source URL | https://download.qemu.org/qemu-$env:QEMU_VERSION.tar.xz |",
+            "| Source SHA-256 | $hash |",
+            "| Binary SHA-256 | $exeHash |",
+            "| Runner | $env:ImageOS / $env:RUNNER_IMAGE |",
+            "| Compiler | $compiler |",
+            "| Meson | $meson |",
+            "| Windows SDK root | $sdk |",
+            "| Configure args | --target-list=x86_64-softmmu --enable-whpx --enable-slirp --disable-docs --disable-tools --disable-guest-agent --disable-werror --extra-cflags=-I/c/q/whpx-include --extra-ldflags=-L/c/q/whpx-lib |",
+            "| Patches | none |",
+            "| Built by | GitHub Actions run $env:GITHUB_RUN_ID |",
+            "| Date (UTC) | $((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')) |"
+          )
+          $lines | Set-Content -Encoding utf8 C:\q\logs\provenance.md
+          Get-ChildItem C:\q\install -Recurse -File |
+            Get-FileHash -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $($_.Path)" } |
+            Set-Content -Encoding ascii C:\q\logs\SHA256SUMS
+
+      - name: Upload build record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-probe-logs-${{ github.run_id }}
+          path: C:\q\logs
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload the built emulator
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-windows-${{ inputs.qemu_version }}-${{ github.run_id }}
+          path: |
+            C:\q\install\qemu-system-x86_64.exe
+            C:\q\install\share
+          if-no-files-found: error
+          retention-days: 14

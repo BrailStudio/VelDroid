@@ -1,9 +1,11 @@
 # Building QEMU for VelDroid
 
 > **Status: draft build plan, not yet executed.** Issue #2 tracks the first
-> reproducible build on real hardware. Nothing below has been validated in this
-> repository's CI, and no QEMU binary is committed. When a route succeeds, its
-> exact commands, hashes and logs replace the placeholders in this document.
+> reproducible build on real hardware. A manual GitHub Actions probe
+> (`.github/workflows/qemu-windows.yml`) now runs this recipe on a hosted Windows
+> runner and records the result; until a run is green, treat every step below as
+> unproven. No QEMU binary is committed. When a route succeeds, its exact
+> commands, hashes and logs replace the placeholders in this document.
 
 VelDroid does not ship the QEMU binary in git. It ships a pinned, reproducible
 build as a release artifact, with the corresponding source available under
@@ -67,15 +69,27 @@ starting point, not a proven recipe:
 
 ```bash
 ../qemu/configure \
-  --prefix=/opt/veldroid-qemu \
+  --prefix=C:/q/install \
   --target-list=x86_64-softmmu \
   --enable-whpx \
   --enable-slirp \
-  --enable-virtfs \
   --disable-docs \
   --disable-tools \
-  --disable-guest-agent
+  --disable-guest-agent \
+  --disable-werror
 ```
+
+There is no `--enable-virtfs` here on purpose. QEMU's 9p/virtfs backend is not
+built for Windows hosts, so shared folders need a different mechanism when
+Milestone 6 reaches that work. Do not add the flag hoping it works.
+
+The manual `QEMU Windows probe` workflow (`.github/workflows/qemu-windows.yml`)
+runs this recipe on a GitHub-hosted `windows-2022` runner, with the Windows SDK
+headers and import library copied into a private directory so the MSVC SDK's
+`windows.h` does not shadow the MinGW one. It is manual-only, records the source
+and binary hashes, and fails unless `WHPX YES` appears in the configure summary
+and the required devices are listed. A green run still needs the runtime checks
+below on real hardware before the binary is published.
 
 Read the meson summary. `WHPX` must say `YES`. If it says `NO`, stop: a TCG-only
 binary is not the artifact this project ships. Fix the SDK paths or move to

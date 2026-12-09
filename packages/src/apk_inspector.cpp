@@ -1,5 +1,6 @@
 #include "veldroid/packages/apk_inspector.hpp"
 
+#include "veldroid/packages/resource_table.hpp"
 #include "veldroid/packages/zip_archive.hpp"
 
 #include <algorithm>
@@ -13,9 +14,13 @@ namespace veldroid::packages {
 namespace {
 
 constexpr std::string_view kManifestEntry = "AndroidManifest.xml";
+constexpr std::string_view kResourceTableEntry = "resources.arsc";
 /// Real manifests are far smaller. The cap keeps a hostile compressed entry
 /// from forcing a large allocation before parsing starts.
 constexpr std::size_t kMaxManifestBytes = 8U * 1024U * 1024U;
+/// Resource tables are usually much larger than manifests but still bounded, so
+/// a hostile archive cannot force an unbounded allocation here.
+constexpr std::size_t kMaxResourceTableBytes = 64U * 1024U * 1024U;
 
 struct AbiEntry {
     std::string_view directory;
@@ -180,6 +185,68 @@ std::string lowercase_extension(const std::filesystem::path& path) {
     return extension;
 }
 
+std::string unresolved_reference_warning(std::string_view field,
+                                         const ResourceStringLookup& lookup) {
+    std::string warning = "The " + std::string(field) +
+                          " is a resource reference that could not be resolved";
+    if (!lookup.error.empty()) {
+        warning += ": " + lookup.error;
+    } else {
+        warning += " (the resource has no string value).";
+    }
+    return warning;
+}
+
+/// Resolves manifest `@string/...` references from `resources.arsc` when the
+/// archive carries one. Unresolved references stay empty and are warned about;
+/// this never invents a label or version name.
+void resolve_manifest_references(ApkInspection& inspection,
+                                 const std::filesystem::path& path,
+                                 ManifestInfo& manifest) {
+    const bool wants_label = manifest.label_resource_id.has_value();
+    const bool wants_version_name = manifest.version_name_resource_id.has_value();
+    if (!wants_label && !wants_version_name) {
+        return;
+    }
+
+    const ZipEntryData entry =
+        read_zip_entry(path, kResourceTableEntry, kMaxResourceTableBytes);
+    if (!entry.ok) {
+        if (wants_label) {
+            inspection.warnings.push_back(
+                "The application label is a resource reference, but resources.arsc was not "
+                "read: " + entry.error);
+        }
+        if (wants_version_name) {
+            inspection.warnings.push_back(
+                "versionName is a resource reference, but resources.arsc was not read: " +
+                entry.error);
+        }
+        return;
+    }
+
+    if (wants_label) {
+        const ResourceStringLookup lookup =
+            resolve_string_resource(entry.bytes, *manifest.label_resource_id);
+        if (lookup.resolved) {
+            manifest.label = lookup.value;
+        } else {
+            inspection.warnings.push_back(
+                unresolved_reference_warning("application label", lookup));
+        }
+    }
+    if (wants_version_name) {
+        const ResourceStringLookup lookup =
+            resolve_string_resource(entry.bytes, *manifest.version_name_resource_id);
+        if (lookup.resolved) {
+            manifest.version_name = lookup.value;
+        } else {
+            inspection.warnings.push_back(
+                unresolved_reference_warning("versionName", lookup));
+        }
+    }
+}
+
 /// Fills `inspection.manifest` from the archive when possible. A manifest that
 /// cannot be read or parsed is reported as a warning instead of failing the
 /// whole inspection, because the ABI verdict stays valid without it.
@@ -204,7 +271,9 @@ void read_manifest(ApkInspection& inspection, const std::filesystem::path& path)
             "This APK is split part '" + parsed.manifest.split +
             "'. It needs its base APK and sibling split parts to be installed.");
     }
-    inspection.manifest = std::move(parsed.manifest);
+    ManifestInfo manifest = std::move(parsed.manifest);
+    resolve_manifest_references(inspection, path, manifest);
+    inspection.manifest = std::move(manifest);
 }
 
 } // namespace

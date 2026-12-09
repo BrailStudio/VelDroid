@@ -237,8 +237,13 @@ void apply_manifest_attributes(const std::vector<Attribute>& attributes,
                 warnings.push_back("versionCode is not an integer and was ignored.");
             }
         } else if (is_android_attribute(attribute, "versionName", kAndroidAttrVersionName)) {
-            if (const auto value = attribute_string(attribute, strings); value.has_value()) {
+            if (attribute.type == kTypeReference) {
+                manifest.version_name.clear();
+                manifest.version_name_resource_id = attribute.data;
+            } else if (const auto value = attribute_string(attribute, strings);
+                       value.has_value()) {
                 manifest.version_name = *value;
+                manifest.version_name_resource_id.reset();
             } else {
                 warnings.push_back("versionName could not be resolved and was ignored.");
             }
@@ -271,12 +276,13 @@ void apply_application_attributes(const std::vector<Attribute>& attributes,
         }
         if (attribute.type == kTypeString) {
             manifest.label = strings[attribute.data];
+            manifest.label_resource_id.reset();
             if (manifest.label.empty()) {
                 warnings.push_back("The application label is empty and was ignored.");
             }
         } else if (attribute.type == kTypeReference) {
-            warnings.push_back(
-                "The application label is a resource reference and could not be resolved.");
+            manifest.label.clear();
+            manifest.label_resource_id = attribute.data;
         } else {
             warnings.push_back("The application label is not a string and was ignored.");
         }

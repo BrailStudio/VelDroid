@@ -112,7 +112,7 @@ TEST(AndroidManifest, ReadsALiteralApplicationLabel) {
     EXPECT_TRUE(result.warnings.empty());
 }
 
-TEST(AndroidManifest, LeavesAnUnresolvedApplicationLabelEmpty) {
+TEST(AndroidManifest, RecordsAnApplicationLabelReference) {
     AxmlElement manifest = basic_manifest();
     AxmlElement application;
     application.name = "application";
@@ -124,7 +124,28 @@ TEST(AndroidManifest, LeavesAnUnresolvedApplicationLabelEmpty) {
 
     ASSERT_TRUE(result.ok) << result.error;
     EXPECT_TRUE(result.manifest.label.empty());
-    EXPECT_TRUE(has_warning(result, "label is a resource reference"));
+    ASSERT_TRUE(result.manifest.label_resource_id.has_value());
+    EXPECT_EQ(*result.manifest.label_resource_id, 0x7F0E0000U);
+    EXPECT_TRUE(result.warnings.empty());
+}
+
+TEST(AndroidManifest, RecordsAVersionNameReference) {
+    AxmlElement manifest;
+    manifest.name = "manifest";
+    manifest.attributes = {
+        string_attribute("", "package", "com.example.game"),
+        reference_attribute(kAndroid, "versionName", 0x7F0F0000U,
+                            packages::kAndroidAttrVersionName),
+    };
+    manifest.children.push_back(uses_sdk(24, 35));
+
+    const auto result = parse(build_axml(manifest));
+
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_TRUE(result.manifest.version_name.empty());
+    ASSERT_TRUE(result.manifest.version_name_resource_id.has_value());
+    EXPECT_EQ(*result.manifest.version_name_resource_id, 0x7F0F0000U);
+    EXPECT_TRUE(result.warnings.empty());
 }
 
 TEST(AndroidManifest, IgnoresALabelInTheWrongNamespace) {

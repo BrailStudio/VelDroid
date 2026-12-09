@@ -28,15 +28,20 @@ UI do not exist yet.
   name, version code/name, a literal `<application android:label>`, `<uses-sdk>`
   levels or codenames, and the split name. Attribute names are resolved by name
   and namespace, with `android.R.attr` resource IDs as a fallback for obfuscated
-  manifests. A label that points at a resource is left empty and reported.
-  UTF-8 and UTF-16 string pools are supported. The input is bounds checked and
-  rejected on malformed chunks or out-of-range indices.
+  manifests. A label or `versionName` that points at a resource is recorded as a
+  resource id, not guessed. UTF-8 and UTF-16 string pools are supported. The
+  input is bounds checked and rejected on malformed chunks or out-of-range
+  indices.
 - `resolve_string_resource()` reads a compiled `resources.arsc` table and
   resolves one `TYPE_STRING` entry for a resource id. It bounds-checks every
   chunk, supports the sparse and 16-bit entry offset encodings, and prefers the
   default configuration over the first alternative configuration. Complex
   (map/array) entries, non-string values and missing entries are reported as
-  unresolved rather than guessed. `inspect_apk_file()` does not call it yet.
+  unresolved rather than guessed.
+- `inspect_apk_file()` uses that reader to resolve recorded label and
+  `versionName` references when the archive contains `resources.arsc` (64 MiB
+  cap). Resolved values replace the empty fields; an unresolved reference stays
+  empty and adds a warning.
 
 ## Architecture policy
 
@@ -84,13 +89,15 @@ rather than assume.
   that fails to decompress or parse only produces a warning: the inspection
   still returns an ABI verdict without package metadata. Do not show an empty
   package name; show the warning instead.
-- Resource references (for example `versionName="@string/app_name"`) are not
-  resolved by the inspection path; `version_name` and the application label stay
-  empty and the label is reported as a warning. A standalone
-  `resolve_string_resource()` reader for `resources.arsc` exists, but reading the
-  table from the APK and substituting references is not wired up yet. That reader
-  only resolves `TYPE_STRING` entries; references to other resources, complex
-  entries and malformed tables stay unresolved.
+- Resource references in the manifest are resolved only when `resources.arsc` is
+  present and holds a `TYPE_STRING` entry for the id. The reader prefers the
+  default configuration and falls back to the first other configuration; it does
+  not chase a reference that points at another reference. A missing table, a
+  missing entry, a complex (map/array) entry or a malformed table leaves the
+  field empty and reports a warning instead of guessing.
+- Split parts are inspected as entry lists (`inspect_apk_bundle()`), so their
+  manifests and resource tables are not read. References in split manifests stay
+  unresolved until the split install flow exists.
 - APK signatures are not verified. Do not present an inspected package as
   trusted.
 - Local headers are checked for signature and bounds, but entry names are not

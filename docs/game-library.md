@@ -50,9 +50,10 @@ save leaves the previous record untouched.
 }
 ```
 
-- `display_name` is the manifest's literal `<application android:label>`. It is
-  empty when the label is absent or is an unresolved `@string/...` reference. The
-  UI falls back to `package_id`; the store never invents a name.
+- `display_name` is the application label. Inspection resolves a `@string/...`
+  label from `resources.arsc` when possible; it is empty when the label is
+  absent or unresolved. The UI falls back to `package_id`; the store never
+  invents a name.
 - `abi` is the native ABI directory seen in the APK, not a guarantee that the
   game runs. Empty means no native libraries or an unknown ABI.
 - `source_apk` and `source_bytes` describe the file the user picked. They are
@@ -93,9 +94,9 @@ added_at_utc)` maps an `ApkInspection` from `veldroid_packages` to an entry. It:
 - copies the package id, `versionCode`, `versionName` and numeric min/target SDK;
 - records `x86_64` when present, otherwise the first native ABI, and sets
   `has_native_code` from the inspection;
-- copies the literal application label to `display_name` when the manifest has
-  one, leaves it empty for an unresolved resource reference, and keeps
-  `compatibility` at `unverified`;
+- copies the application label to `display_name` (inspection resolves a
+  `@string/...` label from `resources.arsc` when possible), leaves it empty for
+  an unresolved resource reference, and keeps `compatibility` at `unverified`;
 - refuses a failed inspection, a missing or unparseable manifest (there is no
   package id to key the record), a split part, and a split bundle.
 
@@ -110,11 +111,11 @@ when any step fails. The source path is stored as UTF-8.
 
 ## Limits
 
-- No signature verification and no real-APK corpus. The inspection path does not
-  resolve resource references yet: `resolve_string_resource()` can read a
-  `resources.arsc` table, but it is not wired into `inspect_apk_file()`, so the
-  fields come from `inspect_apk_file()` with the same warnings and gaps described
-  in `docs/apk-install.md`.
+- No signature verification and no real-APK corpus. Inspection resolves manifest
+  `@string/...` references only when `resources.arsc` contains a usable
+  `TYPE_STRING` entry; otherwise the field stays empty and a warning is recorded.
+  The fields otherwise come from `inspect_apk_file()` with the same gaps
+  described in `docs/apk-install.md`.
 - No install transport, progress, cancellation or rollback.
 - No UI: `MyGamesPage.qml` still renders placeholder rows.
 - No clock and no file locking beyond the writer lock; callers serialise access.

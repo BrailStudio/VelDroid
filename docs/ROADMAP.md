@@ -185,6 +185,7 @@ data-loss defects.
     resource table, bounds checks every chunk, supports sparse and 16-bit entry
     offsets and prefers the default configuration over the first alternative
     one. Complex entries, non-string values, missing entries and malformed tables
-    stay unresolved. Unit tested with a synthetic table builder. The reader is
-    not called by `inspect_apk_file()` yet, so `@string/...` labels and version
-    names still stay empty during inspection.
+    stay unresolved. Unit tested with a synthetic table builder.
+    `inspect_apk_file()` now uses the reader for recorded label and
+    `versionName` references (64 MiB cap); unresolved references stay empty and
+    add a warning. Split part manifests are still not read.

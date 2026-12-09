@@ -1,3 +1,4 @@
+#include "support/arsc_builder.hpp"
 #include "support/axml_builder.hpp"
 #include "support/zip_builder.hpp"
 
@@ -16,12 +17,16 @@ namespace packages = veldroid::packages;
 using packages::ApkAbi;
 using packages::ApkInspection;
 using packages::ApkVerdict;
+using veldroid::test::ArscEntry;
+using veldroid::test::ArscTypeChunk;
 using veldroid::test::AxmlElement;
 using veldroid::test::TemporaryFile;
 using veldroid::test::ZipFixtureEntry;
+using veldroid::test::build_arsc;
 using veldroid::test::build_axml;
 using veldroid::test::build_zip;
 using veldroid::test::int_attribute;
+using veldroid::test::reference_attribute;
 using veldroid::test::string_attribute;
 
 namespace {
@@ -63,6 +68,23 @@ bool has_warning(const ApkInspection& inspection, std::string_view fragment) {
         }
     }
     return false;
+}
+
+std::vector<std::uint8_t> resource_table_with_string(std::string value) {
+    ArscTypeChunk chunk;
+    chunk.default_config = true;
+    chunk.entries.push_back(ArscEntry{std::move(value)});
+    return build_arsc({chunk});
+}
+
+AxmlElement manifest_with_label_reference(std::uint32_t resource_id) {
+    AxmlElement manifest = manifest_element("com.example.game", 42, "1.2.3", 24, 35);
+    AxmlElement application;
+    application.name = "application";
+    application.attributes = {
+        reference_attribute(kAndroid, "label", resource_id, packages::kAndroidAttrLabel)};
+    manifest.children.push_back(std::move(application));
+    return manifest;
 }
 
 } // namespace
@@ -369,4 +391,72 @@ TEST(ApkInspector, WarnsAboutSplitApkParts) {
     ASSERT_TRUE(inspection.manifest.has_value());
     EXPECT_EQ(inspection.manifest->split, "config.x86_64");
     EXPECT_TRUE(has_warning(inspection, "split part 'config.x86_64'"));
+}
+
+TEST(ApkInspector, ResolvesAnApplicationLabelReference) {
+    const TemporaryFile file(
+        "veldroid_manifest_label_ref.apk",
+        build_zip({{"AndroidManifest.xml", 0,
+                    build_axml(manifest_with_label_reference(0x7F010000U))},
+                   {"resources.arsc", 0, resource_table_with_string("Resolved Game")},
+                   {"classes.dex", 0, {0x64, 0x65, 0x78}}}));
+    const auto inspection = packages::inspect_apk_file(file.path());
+
+    ASSERT_TRUE(inspection.ok) << inspection.error;
+    ASSERT_TRUE(inspection.manifest.has_value());
+    EXPECT_EQ(inspection.manifest->label, "Resolved Game");
+    ASSERT_TRUE(inspection.manifest->label_resource_id.has_value());
+    EXPECT_EQ(*inspection.manifest->label_resource_id, 0x7F010000U);
+    EXPECT_TRUE(inspection.warnings.empty());
+}
+
+TEST(ApkInspector, ResolvesAVersionNameReference) {
+    AxmlElement manifest = manifest_element("com.example.game", 42, "@string/version", 24, 35);
+    manifest.attributes.pop_back();
+    manifest.attributes.push_back(reference_attribute(
+        kAndroid, "versionName", 0x7F010000U, packages::kAndroidAttrVersionName));
+
+    const TemporaryFile file(
+        "veldroid_manifest_version_ref.apk",
+        build_zip({{"AndroidManifest.xml", 0, build_axml(manifest)},
+                   {"resources.arsc", 0, resource_table_with_string("2.0.1")},
+                   {"classes.dex", 0, {0x64, 0x65, 0x78}}}));
+    const auto inspection = packages::inspect_apk_file(file.path());
+
+    ASSERT_TRUE(inspection.ok) << inspection.error;
+    ASSERT_TRUE(inspection.manifest.has_value());
+    EXPECT_EQ(inspection.manifest->version_name, "2.0.1");
+    ASSERT_TRUE(inspection.manifest->version_name_resource_id.has_value());
+    EXPECT_EQ(*inspection.manifest->version_name_resource_id, 0x7F010000U);
+    EXPECT_TRUE(inspection.warnings.empty());
+}
+
+TEST(ApkInspector, WarnsWhenALabelReferenceIsNotInTheResourceTable) {
+    const TemporaryFile file(
+        "veldroid_manifest_label_missing.apk",
+        build_zip({{"AndroidManifest.xml", 0,
+                    build_axml(manifest_with_label_reference(0x7F010009U))},
+                   {"resources.arsc", 0, resource_table_with_string("Other")},
+                   {"classes.dex", 0, {0x64, 0x65, 0x78}}}));
+    const auto inspection = packages::inspect_apk_file(file.path());
+
+    ASSERT_TRUE(inspection.ok) << inspection.error;
+    ASSERT_TRUE(inspection.manifest.has_value());
+    EXPECT_TRUE(inspection.manifest->label.empty());
+    EXPECT_TRUE(has_warning(inspection, "application label"));
+    EXPECT_TRUE(has_warning(inspection, "could not be resolved"));
+}
+
+TEST(ApkInspector, WarnsWhenAReferenceHasNoResourceTable) {
+    const TemporaryFile file(
+        "veldroid_manifest_label_no_table.apk",
+        build_zip({{"AndroidManifest.xml", 0,
+                    build_axml(manifest_with_label_reference(0x7F010000U))},
+                   {"classes.dex", 0, {0x64, 0x65, 0x78}}}));
+    const auto inspection = packages::inspect_apk_file(file.path());
+
+    ASSERT_TRUE(inspection.ok) << inspection.error;
+    ASSERT_TRUE(inspection.manifest.has_value());
+    EXPECT_TRUE(inspection.manifest->label.empty());
+    EXPECT_TRUE(has_warning(inspection, "resources.arsc was not read"));
 }

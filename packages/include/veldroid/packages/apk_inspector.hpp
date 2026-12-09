@@ -70,8 +70,9 @@ struct ApkInspection {
 /// (`.apks`) and XAPKs are rejected with an explanation because they need the
 /// documented split flow rather than a single-file install. When
 /// `AndroidManifest.xml` can be decompressed and parsed, its metadata is
-/// attached to `manifest`; otherwise the ABI verdict still stands and
-/// `warnings` explains the gap.
+/// attached to `manifest`, and label/`versionName` references are resolved from
+/// `resources.arsc` when that table is present and usable. Otherwise the ABI
+/// verdict still stands and `warnings` explains the gap.
 [[nodiscard]] ApkInspection inspect_apk_file(const std::filesystem::path& path);
 
 /// Combines the entry lists of a base APK and its split parts. Native ABIs are

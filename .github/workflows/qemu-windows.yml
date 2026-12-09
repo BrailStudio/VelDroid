@@ -151,6 +151,14 @@ jobs:
           & $bash -lc $script
           if ($LASTEXITCODE -ne 0) { throw "QEMU build failed; see the uploaded build.log" }
 
+      - name: Stage runtime DLLs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (-not (Test-Path C:\q\install)) { throw "install directory is missing" }
+          Copy-Item C:\msys64\mingw64\bin\*.dll C:\q\install\
+          Write-Output "Staged $((Get-ChildItem C:\q\install\*.dll).Count) runtime DLLs"
+
       - name: Verify the binary
         shell: pwsh
         run: |
@@ -158,6 +166,7 @@ jobs:
           $exe = "C:\q\install\qemu-system-x86_64.exe"
           if (-not (Test-Path $exe)) { throw "qemu-system-x86_64.exe was not installed" }
           New-Item -ItemType Directory -Force -Path C:\q\logs | Out-Null
+          $env:PATH = "C:\q\install;$env:PATH"
 
           & $exe --version 2>&1 | Tee-Object C:\q\logs\version.txt
           & $exe -accel help 2>&1 | Tee-Object C:\q\logs\accel.txt
@@ -238,6 +247,7 @@ jobs:
           name: qemu-windows-${{ inputs.qemu_version }}-${{ github.run_id }}
           path: |
             C:\q\install\qemu-system-x86_64.exe
+            C:\q\install\*.dll
             C:\q\install\share
           if-no-files-found: error
           retention-days: 14

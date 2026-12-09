@@ -215,6 +215,14 @@ TEST(QemuCommandBuilder, FallsBackToAVisibleNameWhenEverythingIsEmpty) {
     EXPECT_TRUE(has_pair(plan.argv, "-name", "VelDroid"));
 }
 
+TEST(QemuCommandBuilder, FallsBackToAVisibleNameWhenTheNameIsOnlySeparators) {
+    InstanceConfig config = base_config();
+    config.display_name = ",,,";
+
+    const auto plan = plan_launch(config, available_whpx());
+    EXPECT_TRUE(has_pair(plan.argv, "-name", "VelDroid"));
+}
+
 TEST(QemuCommandBuilder, CommandLineForDisplayQuotesSpaces) {
     const std::vector<std::string> argv = {"C:\\Program Files\\VelDroid\\qemu.exe", "-m", "4096M"};
     const std::string line = command_line_for_display(argv);

@@ -166,6 +166,55 @@ TEST(QemuCommandBuilder, WarnsWhenRendererPreferenceIsNotImplemented) {
     EXPECT_TRUE(has_pair(plan.argv, "-device", "virtio-gpu-pci"));
 }
 
+TEST(QemuCommandBuilder, UsesRawDiskFormatWhenRequested) {
+    QemuLaunchOptions options;
+    options.disk_format = "raw";
+
+    const auto plan = plan_launch(base_config(), available_whpx(), options);
+    const std::string* drive = find_prefixed(plan.argv, "file=");
+    ASSERT_NE(drive, nullptr);
+    EXPECT_NE(drive->find("format=raw"), std::string::npos);
+    EXPECT_TRUE(plan.warnings.empty());
+}
+
+TEST(QemuCommandBuilder, WarnsAndFallsBackOnAnUnknownDiskFormat) {
+    QemuLaunchOptions options;
+    options.disk_format = "vmdk";
+
+    const auto plan = plan_launch(base_config(), available_whpx(), options);
+    const std::string* drive = find_prefixed(plan.argv, "file=");
+    ASSERT_NE(drive, nullptr);
+    EXPECT_NE(drive->find("format=qcow2"), std::string::npos);
+    EXPECT_FALSE(plan.warnings.empty());
+}
+
+TEST(QemuCommandBuilder, RefusesOpenGlWithoutAGraphicsBridge) {
+    QemuLaunchOptions options;
+    options.request_gl = true;
+
+    const auto plan = plan_launch(base_config(), available_whpx(), options);
+    EXPECT_TRUE(has_pair(plan.argv, "-display", "sdl"));
+    EXPECT_FALSE(has_argument(plan.argv, "sdl,gl=on"));
+    EXPECT_FALSE(plan.warnings.empty());
+}
+
+TEST(QemuCommandBuilder, ReplacesCommasInInstanceNames) {
+    InstanceConfig config = base_config();
+    config.display_name = "Work, Play";
+
+    const auto plan = plan_launch(config, available_whpx());
+    EXPECT_TRUE(has_pair(plan.argv, "-name", "Work  Play"));
+}
+
+TEST(QemuCommandBuilder, FallsBackToAVisibleNameWhenEverythingIsEmpty) {
+    InstanceConfig config = base_config();
+    config.display_name.clear();
+    config.id.clear();
+
+    const auto plan = plan_launch(config, available_whpx());
+    EXPECT_TRUE(has_pair(plan.argv, "-name", "VelDroid"));
+}
+
 TEST(QemuCommandBuilder, CommandLineForDisplayQuotesSpaces) {
     const std::vector<std::string> argv = {"C:\\Program Files\\VelDroid\\qemu.exe", "-m", "4096M"};
     const std::string line = command_line_for_display(argv);

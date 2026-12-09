@@ -13,12 +13,17 @@ struct QemuLaunchOptions {
     /// is on PATH.
     std::string qemu_path = "qemu-system-x86_64.exe";
     bool headless = false;
-    /// Requests an OpenGL-capable display. Only honoured when the graphics
-    /// bridge is validated; today this is recorded as unvalidated.
+    /// Requests an OpenGL-capable display. Recorded only: no graphics bridge is
+    /// validated in this build, so the plan refuses it with a warning instead of
+    /// emitting a `gl=on` option QEMU would reject.
     bool request_gl = false;
     /// Overrides configuration/auto detection. Empty means "use configuration".
     std::string forced_accelerator;
     std::string machine_type = "q35";
+    /// Format QEMU assumes for `InstanceConfig::disk_image_path`. Instances use a
+    /// qcow2 overlay; a raw guest image must be requested explicitly instead of
+    /// being probed, so a wrong format fails loudly.
+    std::string disk_format = "qcow2";
 };
 
 /// Everything needed to start QEMU, kept as an argv vector so that paths with

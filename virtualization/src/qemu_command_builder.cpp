@@ -29,6 +29,21 @@ bool needs_quotes(const std::string& argument) {
     return argument.find_first_of(" \t\"") != std::string::npos;
 }
 
+/// `-name` treats commas as suboption separators and has no escape syntax. A
+/// user-visible instance name must never split the option or smuggle control
+/// characters into a log, so those characters become spaces.
+std::string sanitize_name(std::string value) {
+    for (char& ch : value) {
+        if (ch == ',' || ch == '"' || static_cast<unsigned char>(ch) < 0x20U) {
+            ch = ' ';
+        }
+    }
+    if (value.empty()) {
+        return "VelDroid";
+    }
+    return value;
+}
+
 } // namespace
 
 std::string command_line_for_display(const std::vector<std::string>& argv) {
@@ -89,7 +104,7 @@ QemuLaunchPlan plan_launch(const core::InstanceConfig& config,
     argv.push_back(options.qemu_path);
 
     argv.push_back("-name");
-    argv.push_back(display_name);
+    argv.push_back(sanitize_name(display_name));
 
     argv.push_back("-machine");
     argv.push_back(options.machine_type);
@@ -109,7 +124,14 @@ QemuLaunchPlan plan_launch(const core::InstanceConfig& config,
     argv.push_back("sockets=1,cores=" + std::to_string(config.cpu_cores) + ",threads=1");
 
     argv.push_back("-drive");
-    argv.push_back("file=" + escape_drive_value(disk_path) + ",if=virtio,format=qcow2,discard=unmap");
+    std::string disk_format = options.disk_format;
+    if (disk_format != "qcow2" && disk_format != "raw") {
+        plan.warnings.push_back("Unsupported disk format '" + disk_format +
+                                "'; falling back to qcow2. No image was converted.");
+        disk_format = "qcow2";
+    }
+    argv.push_back("file=" + escape_drive_value(disk_path) + ",if=virtio,format=" + disk_format +
+                   ",discard=unmap");
 
     // Graphics: the bridge is not implemented yet. virtio-gpu-pci is the only
     // device this build can claim to configure, and it is 2D without virgl.
@@ -119,9 +141,12 @@ QemuLaunchPlan plan_launch(const core::InstanceConfig& config,
     argv.push_back("none");
 
     argv.push_back("-display");
-    std::string display_option = options.headless ? "none" : "sdl";
-    if (!options.headless && options.request_gl) {
-        display_option += ",gl=on";
+    const std::string display_option = options.headless ? "none" : "sdl";
+    if (options.request_gl) {
+        plan.warnings.push_back(
+            "OpenGL was requested, but no graphics bridge is implemented in this build. "
+            "The display stays on plain SDL and virtio-gpu-pci 2D; no GPU acceleration is "
+            "claimed.");
     }
     argv.push_back(display_option);
 

@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/BrailStudio/VelDroid/actions/workflows/ci.yml/badge.svg)](https://github.com/BrailStudio/VelDroid/actions/workflows/ci.yml)
 
+<p align="center">
+  <img src="docs/assets/branding/veldroid-logo.svg" alt="VelDroid" width="640">
+</p>
+
 **Android gaming, configured around your PC.**
 
 VelDroid is a Windows desktop Android emulator built on QEMU with a legally
@@ -92,6 +96,7 @@ cmake --build --preset desktop
 - `docs/input-mapping.md` — touch mapping conventions and untested guest transport
 - `docs/input-capture.md` — Raw Input, focus safety, release shortcut and stuck-key rules
 - `docs/fps-counter.md` — bottom-right frame-rate overlay and its measurement rules
+- `docs/assets/branding/` — logo files, palette and brand usage rules
 - `docs/adr/` — architecture decision records
 - `docs/LICENSING.md` — component licensing status (incomplete on purpose)
 - `SECURITY.md` — vulnerability reporting and security posture

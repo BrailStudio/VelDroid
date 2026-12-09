@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none" role="img" aria-labelledby="veldroid-mark-title">
+  <title id="veldroid-mark-title">VelDroid mark</title>
+  <defs>
+    <linearGradient id="tile" x1="56" y1="24" x2="456" y2="488" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#101B33"/>
+      <stop offset="1" stop-color="#070D1B"/>
+    </linearGradient>
+    <radialGradient id="aura" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(256 248) rotate(90) scale(216)">
+      <stop stop-color="#22D3EE" stop-opacity="0.32"/>
+      <stop offset="0.62" stop-color="#22D3EE" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="v" x1="150" y1="170" x2="362" y2="356" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9BF0FA"/>
+      <stop offset="0.45" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#2DD4BF"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="64" y1="64" x2="448" y2="448" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF" stop-opacity="0.20"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.10"/>
+    </linearGradient>
+    <filter id="v-glow" x="72" y="96" width="368" height="352" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="18" result="blur"/>
+      <feColorMatrix in="blur" type="matrix" values="0 0 0 0 0.13 0 0 0 0 0.83 0 0 0 0 0.87 0 0 0 0.55 0" result="glow"/>
+      <feMerge>
+        <feMergeNode in="glow"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="tile-clip">
+      <rect width="512" height="512" rx="116"/>
+    </clipPath>
+  </defs>
+
+  <rect width="512" height="512" rx="116" fill="url(#tile)"/>
+  <g clip-path="url(#tile-clip)">
+    <rect width="512" height="512" fill="url(#aura)"/>
+    <path d="M-30 400 210 160" stroke="#67E8F9" stroke-opacity="0.05" stroke-width="48"/>
+    <path d="M-10 470 250 210" stroke="#8B5CF6" stroke-opacity="0.06" stroke-width="70"/>
+    <path d="M300 470 540 230" stroke="#22D3EE" stroke-opacity="0.05" stroke-width="60"/>
+  </g>
+
+  <g filter="url(#v-glow)">
+    <path d="M150 170 256 356 362 170" stroke="#0B1224" stroke-opacity="0.55" stroke-width="78" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M150 170 256 356 362 170" stroke="url(#v)" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path d="M167 189 250 342" stroke="#FFFFFF" stroke-opacity="0.26" stroke-width="10" stroke-linecap="round"/>
+
+  <circle cx="256" cy="356" r="13" fill="#EAFFFF"/>
+  <circle cx="256" cy="356" r="27" stroke="#67E8F9" stroke-opacity="0.42" stroke-width="3"/>
+
+  <rect x="1.5" y="1.5" width="509" height="509" rx="114.5" stroke="url(#rim)" stroke-width="3"/>
+</svg>

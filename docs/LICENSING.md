@@ -10,6 +10,7 @@ until every row below is closed.
 | Component | Typical license | Status |
 | --- | --- | --- |
 | VelDroid source (this repo) | Undecided | No license granted yet |
+| VelDroid name and logo | Project brand assets | No separate license granted; all rights reserved |
 | Qt 6 (desktop UI) | LGPLv3 / GPLv3 / commercial | Decision required before distributing binaries |
 | QEMU | GPLv2 | Must ship license text, offer sources, keep modifications documented |
 | AOSP / Android guest | Apache-2.0 plus per-package notices | Notice file required |

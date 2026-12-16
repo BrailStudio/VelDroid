@@ -233,3 +233,9 @@ data-loss defects.
     empty/locked cases. Both read the same controllers as their own pages, so the
     home screen cannot disagree with them. Booting is still absent, and the badge
     still says so.
+25. ~~Make the setup wizard report and save real state~~ — the Storage step shows
+    the actual configuration and library paths instead of a guessed
+    `%LOCALAPPDATA%` location, and the Ready step states whether the instance is
+    saved, offers Save, and reports the controller's status. The first-run
+    download and location picker are still Milestone 2/M5; nothing else is
+    written and the guest still does not boot.

@@ -78,7 +78,7 @@ Dialog {
                     }
 
                     Text {
-                        text: "This build is a pre-alpha scaffold: the desktop shell and core logic exist, the Android guest does not boot yet. The wizard persists nothing."
+                        text: "This build is a pre-alpha scaffold: the desktop shell and core logic exist, the Android guest does not boot yet. The wizard can save the instance configuration; nothing else is written."
                         color: Theme.warning
                         font.pixelSize: 12
                         font.family: Theme.fontFamily
@@ -190,9 +190,27 @@ Dialog {
                     }
 
                     Text {
-                        text: "Instances will live under %LOCALAPPDATA%\\VelDroid by default, with the Android image and virtual disks separate from the application binaries. A location picker is Milestone 2."
+                        text: "Instance configuration: " + Instance.configPath
                         color: Theme.textSecondary
                         font.pixelSize: 12
+                        font.family: Theme.fontFamily
+                        wrapMode: Text.WrapAnywhere
+                        Layout.fillWidth: true
+                    }
+
+                    Text {
+                        text: "Game library: " + Library.libraryPath
+                        color: Theme.textSecondary
+                        font.pixelSize: 12
+                        font.family: Theme.fontFamily
+                        wrapMode: Text.WrapAnywhere
+                        Layout.fillWidth: true
+                    }
+
+                    Text {
+                        text: "The Android image and virtual disks will live beside these, separate from the application binaries. A location picker is Milestone 2."
+                        color: Theme.textMuted
+                        font.pixelSize: 11
                         font.family: Theme.fontFamily
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
@@ -208,11 +226,47 @@ Dialog {
                     spacing: 10
 
                     Text {
-                        text: "The scaffold is ready."
-                        color: Theme.success
+                        text: !Instance.writable
+                              ? "This configuration cannot be edited."
+                              : (Instance.dirty
+                                 ? "The instance configuration is not saved yet."
+                                 : "The instance configuration is saved.")
+                        color: !Instance.writable
+                               ? Theme.danger
+                               : (Instance.dirty ? Theme.warning : Theme.success)
                         font.pixelSize: 15
                         font.weight: Font.DemiBold
                         font.family: Theme.fontFamily
+                    }
+
+                    Text {
+                        text: Instance.vcpus + " vCPUs  ·  " + Instance.ramMb + " MB RAM  ·  "
+                              + Instance.fpsTarget + " FPS target  ·  " + Instance.presetLabel
+                        color: Theme.textSecondary
+                        font.pixelSize: 12
+                        font.family: Theme.fontFamily
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+
+                        Button {
+                            text: "Save configuration"
+                            enabled: Instance.writable && Instance.dirty
+                            onClicked: Instance.save()
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: Instance.status
+                            color: Instance.writable ? Theme.textMuted : Theme.danger
+                            font.pixelSize: 11
+                            font.family: Theme.fontFamily
+                            wrapMode: Text.WordWrap
+                        }
                     }
 
                     Text {

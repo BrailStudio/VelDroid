@@ -44,15 +44,21 @@ jobs:
       - name: Smoke-test the shell
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           $env:QT_QPA_PLATFORM = "offscreen"
           $env:QT_PLUGIN_PATH = Join-Path $env:QT_ROOT_DIR "plugins"
           $env:QML2_IMPORT_PATH = Join-Path $env:QT_ROOT_DIR "qml"
 
+          # Every failure is repeated as a workflow command so the reason shows up
+          # as a public annotation; the raw logs need an authenticated session.
+          function Fail([string] $message) {
+              Write-Host "::error::$message"
+              throw $message
+          }
+
           $exe = Get-ChildItem build-qt -Recurse -Filter veldroid_desktop.exe |
                  Select-Object -First 1 -ExpandProperty FullName
-          if (-not $exe) {
-              throw "veldroid_desktop.exe was not built."
-          }
+          if (-not $exe) { Fail "veldroid_desktop.exe was not built." }
           Write-Host "Starting $exe"
 
           $outFile = New-TemporaryFile
@@ -60,26 +66,29 @@ jobs:
           $process = Start-Process -FilePath $exe -PassThru `
               -RedirectStandardOutput $outFile.FullName `
               -RedirectStandardError $errFile.FullName
+
           Start-Sleep -Seconds 12
 
-          $exited = $process.HasExited
-          $exitCode = $process.ExitCode
-          if (-not $exited) {
-              $process.Kill()
+          if ($process.HasExited) {
+              $code = $process.ExitCode
+              Get-Content $outFile.FullName
+              $errors = @(Get-Content $errFile.FullName)
+              $errors
+              $errors | Select-Object -First 5 | ForEach-Object { Write-Host "::error::$_" }
+              Fail "The shell exited with code $code while loading; it should stay open."
           }
 
-          Write-Host "----- stdout -----"
+          try { $process.Kill() } catch { }
+          $process.WaitForExit(5000)
+          Write-Host "The shell stayed up for 12 seconds."
+
           Get-Content $outFile.FullName
-          Write-Host "----- stderr -----"
-          Get-Content $errFile.FullName
+          $errors = @(Get-Content $errFile.FullName)
+          $errors
 
-          if ($exited) {
-              throw "The shell exited with code $exitCode while loading; it should stay open."
-          }
-
-          $problems = Get-Content $errFile.FullName |
-              Select-String -Pattern "error|failed|unavailable|not a type"
-          if ($problems) {
-              throw "QML reported problems: $($problems -join '; ')"
+          $problems = @($errors | Select-String -Pattern "error|failed|unavailable|not a type")
+          if ($problems.Count -gt 0) {
+              $problems | Select-Object -First 5 | ForEach-Object { Write-Host "::error::$_" }
+              Fail "QML reported problems while starting."
           }
 

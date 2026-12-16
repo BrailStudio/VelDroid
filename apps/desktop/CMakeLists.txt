@@ -4,7 +4,32 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS Quick QuickControls2)
 
 qt_standard_project_setup()
 
-set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+# qt_add_qml_module keeps the source subdirectory in the resource path unless
+# an alias is given. Putting every QML file at the module root makes them
+# reachable as direct types of "VelDroid" (loadFromModule, Theme singleton) and
+# keeps the implicit same-directory imports between pages and components.
+set_source_files_properties(qml/Theme.qml PROPERTIES
+    QT_QML_SINGLETON_TYPE TRUE
+    QT_RESOURCE_ALIAS Theme.qml
+)
+foreach(qml_file
+    Main.qml
+    SetupWizard.qml
+    components/Card.qml
+    components/FpsOverlay.qml
+    components/NavButton.qml
+    components/StatTile.qml
+    pages/HomePage.qml
+    pages/KeymappingPage.qml
+    pages/MyGamesPage.qml
+    pages/PerformancePage.qml
+    pages/SettingsPage.qml
+)
+    get_filename_component(qml_name "${qml_file}" NAME)
+    set_source_files_properties(qml/${qml_file} PROPERTIES
+        QT_RESOURCE_ALIAS ${qml_name}
+    )
+endforeach()
 
 qt_add_executable(
     veldroid_desktop

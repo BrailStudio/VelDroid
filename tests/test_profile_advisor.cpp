@@ -7,6 +7,7 @@ using veldroid::core::GpuVendor;
 using veldroid::core::HardwareInfo;
 using veldroid::core::PerformancePreset;
 using veldroid::core::ResourceAllocation;
+using veldroid::core::allocation_for_preset;
 using veldroid::core::leaks_host_headroom;
 using veldroid::core::recommend;
 using veldroid::core::safe_ram_limit_mb;
@@ -143,4 +144,32 @@ TEST(ProfileAdvisor, SafeLimitsNeverOfferAnUnsafeAllocation) {
     const auto report = validate_allocation(info, at_ceiling);
     EXPECT_TRUE(report.ok());
     EXPECT_FALSE(leaks_host_headroom(info, at_ceiling));
+}
+
+TEST(ProfileAdvisor, PresetAllocationMatchesTheRecommendation) {
+    const auto info = host(8, 8, GpuVendor::Intel);
+
+    const auto medium = allocation_for_preset(PerformancePreset::Medium, info);
+    ASSERT_TRUE(medium.has_value());
+    EXPECT_EQ(medium->vcpus, 4);
+    EXPECT_EQ(medium->ram_mb, 4096);
+    EXPECT_EQ(medium->width, 1920);
+    EXPECT_EQ(medium->height, 1080);
+    EXPECT_EQ(medium->dpi, 320);
+    EXPECT_EQ(medium->fps_target, 60);
+}
+
+TEST(ProfileAdvisor, PresetAllocationClampsToCoresAndMemory) {
+    const auto info = host(4, 4, GpuVendor::Intel);
+
+    const auto high = allocation_for_preset(PerformancePreset::High, info);
+    ASSERT_TRUE(high.has_value());
+    EXPECT_EQ(high->vcpus, 3);
+    EXPECT_EQ(high->ram_mb, 2048);
+    EXPECT_EQ(high->fps_target, 120);
+}
+
+TEST(ProfileAdvisor, CustomHasNoFixedPresetAllocation) {
+    const auto info = host(16, 8, GpuVendor::Nvidia);
+    EXPECT_FALSE(allocation_for_preset(PerformancePreset::Custom, info).has_value());
 }

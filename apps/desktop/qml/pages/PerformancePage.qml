@@ -5,8 +5,6 @@ import QtQuick.Layouts
 Item {
     id: page
 
-    property int selectedPreset: 1
-
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.pageMargin
@@ -38,9 +36,9 @@ Item {
 
             Repeater {
                 model: [
-                    { name: "Low", blurb: "Stability first, lower resolution, 30 FPS cap." },
-                    { name: "Medium", blurb: "Balanced image quality, 60 FPS where supported." },
-                    { name: "High", blurb: "Higher DPI and frame targets within safe host limits." }
+                    { key: "low", name: "Low", blurb: "Stability first, lower resolution, 30 FPS cap." },
+                    { key: "medium", name: "Medium", blurb: "Balanced image quality, 60 FPS where supported." },
+                    { key: "high", name: "High", blurb: "Higher DPI and frame targets within safe host limits." }
                 ]
 
                 delegate: Rectangle {
@@ -52,9 +50,10 @@ Item {
                     Layout.fillWidth: true
                     implicitHeight: 132
                     radius: Theme.radius
-                    color: page.selectedPreset === presetCard.index ? Theme.accentSoft : Theme.surface
+                    opacity: Instance.writable ? 1.0 : 0.6
+                    color: Instance.preset === presetCard.modelData.key ? Theme.accentSoft : Theme.surface
                     border.width: 1
-                    border.color: page.selectedPreset === presetCard.index
+                    border.color: Instance.preset === presetCard.modelData.key
                                   ? Qt.rgba(0.49, 0.36, 1.0, 0.6)
                                   : Theme.border
 
@@ -99,11 +98,25 @@ Item {
 
                     MouseArea {
                         anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: page.selectedPreset = presetCard.index
+                        cursorShape: Instance.writable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: {
+                            if (Instance.writable)
+                                Instance.applyPreset(presetCard.modelData.key);
+                        }
                     }
                 }
             }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: "Active profile: " + Instance.presetLabel
+                  + (Instance.dirty ? "  ·  unsaved changes" : "")
+                  + ". A preset sets vCPUs, RAM, resolution and FPS target; review it in Settings and Save."
+            color: Theme.textMuted
+            font.pixelSize: 11
+            font.family: Theme.fontFamily
+            wrapMode: Text.WordWrap
         }
 
         RowLayout {

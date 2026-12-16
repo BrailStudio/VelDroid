@@ -4,6 +4,7 @@
 #include "veldroid/core/performance_preset.hpp"
 #include "veldroid/core/validation.hpp"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,13 @@ struct Recommendation {
 /// Picks the safest preset that still makes sense for the detected host.
 /// Never recommends an allocation that starves Windows.
 [[nodiscard]] Recommendation recommend(const HardwareInfo& info);
+
+/// The starting allocation for one fixed preset on this host, clamped to what
+/// the host can spare. `Custom` has no fixed allocation and returns
+/// `std::nullopt`. `recommend()` uses this, so a preset applied by hand and the
+/// same preset recommended automatically cannot drift apart.
+[[nodiscard]] std::optional<ResourceAllocation> allocation_for_preset(
+    PerformancePreset preset, const HardwareInfo& info);
 
 /// Checks a user-edited allocation against safe host limits. Errors block
 /// launch; warnings are shown but do not block.

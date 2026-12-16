@@ -78,6 +78,10 @@ public:
     /// not save: the change is left dirty so the user can review it.
     Q_INVOKABLE void applyRecommendation();
 
+    /// Applies a fixed preset ("low", "medium" or "high") for this host. Custom
+    /// is not a fixed preset and is refused. Does not save.
+    Q_INVOKABLE void applyPreset(const QString& preset);
+
 signals:
     void stateChanged();
     void dirtyChanged();
@@ -91,6 +95,8 @@ signals:
 
 private:
     void seed_from_recommendation();
+    bool apply_allocation(veldroid::core::PerformancePreset preset,
+                          const veldroid::core::ResourceAllocation& allocation);
     void mark_edited(bool performance_change);
     void refresh_warnings();
     void set_status(const QString& text);

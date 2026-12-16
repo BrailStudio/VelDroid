@@ -208,3 +208,10 @@ data-loss defects.
     `safe_vcpu_limit()` were added to the advisor so the controls cannot offer an
     allocation `validate_allocation()` would reject. No launch reads the saved
     configuration yet, and the UI path has not been exercised by hand.
+22. ~~Make the Performance presets apply a real allocation~~ —
+    `allocation_for_preset()` moves the per-preset budgets out of `recommend()`
+    so the advisor and the Performance page cannot drift; `recommend()` calls it.
+    Clicking Low/Medium/High applies that allocation to the instance, replaces a
+    Custom profile and marks it dirty, leaving the write to Save. `Custom` has no
+    fixed allocation and is refused as a preset. Unit tested in the advisor; the
+    page itself is only compile-checked.

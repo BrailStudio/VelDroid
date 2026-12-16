@@ -47,6 +47,31 @@ std::string ram_note(const MemoryInfo& memory) {
 
 } // namespace
 
+std::optional<ResourceAllocation> allocation_for_preset(PerformancePreset preset,
+                                                        const HardwareInfo& info) {
+    std::uint32_t logical = info.cpu.logical_cores;
+    if (logical == 0) {
+        logical = 2;
+    }
+    const int usable_cores = std::max(1, static_cast<int>(logical) - 1);
+    const int safe_ram = static_cast<int>(host_safe_ram_mb(info.memory));
+
+    switch (preset) {
+    case PerformancePreset::High:
+        return ResourceAllocation{clamp_int(8, 1, usable_cores), clamp_int(safe_ram, 1024, 8192),
+                                  1920, 1080, 420, 120};
+    case PerformancePreset::Medium:
+        return ResourceAllocation{clamp_int(4, 1, usable_cores), clamp_int(safe_ram, 1024, 4096),
+                                  1920, 1080, 320, 60};
+    case PerformancePreset::Low:
+        return ResourceAllocation{clamp_int(2, 1, usable_cores), clamp_int(safe_ram, 512, 2048),
+                                  1280, 720, 240, 30};
+    case PerformancePreset::Custom:
+        return std::nullopt;
+    }
+    return std::nullopt;
+}
+
 Recommendation recommend(const HardwareInfo& info) {
     Recommendation result;
     const std::uint64_t total_mb = total_host_mb(info.memory);
@@ -57,9 +82,6 @@ Recommendation recommend(const HardwareInfo& info) {
     if (!cores_known) {
         logical = 2;
     }
-    const int usable_cores = std::max(1, static_cast<int>(logical) - 1);
-    const std::uint64_t safe_ram = host_safe_ram_mb(info.memory);
-
     const bool high_capable = memory_known && total_mb >= 16 * 1024 && logical >= 8 && plausible_gpu(info.gpu);
     const bool medium_capable = memory_known && total_mb >= 8 * 1024 && logical >= 4;
 
@@ -80,23 +102,8 @@ Recommendation recommend(const HardwareInfo& info) {
                                    "stability over image quality.");
     }
 
-    switch (result.preset) {
-    case PerformancePreset::High:
-    case PerformancePreset::Custom:
-        result.allocation = ResourceAllocation{
-            clamp_int(8, 1, usable_cores), clamp_int(static_cast<int>(safe_ram), 1024, 8192),
-            1920, 1080, 420, 120};
-        break;
-    case PerformancePreset::Medium:
-        result.allocation = ResourceAllocation{
-            clamp_int(4, 1, usable_cores), clamp_int(static_cast<int>(safe_ram), 1024, 4096),
-            1920, 1080, 320, 60};
-        break;
-    case PerformancePreset::Low:
-        result.allocation = ResourceAllocation{
-            clamp_int(2, 1, usable_cores), clamp_int(static_cast<int>(safe_ram), 512, 2048),
-            1280, 720, 240, 30};
-        break;
+    if (const auto allocation = allocation_for_preset(result.preset, info)) {
+        result.allocation = *allocation;
     }
 
     result.rationale.push_back(ram_note(info.memory));

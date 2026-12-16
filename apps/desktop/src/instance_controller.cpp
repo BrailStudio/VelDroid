@@ -224,13 +224,51 @@ void InstanceController::save() {
 }
 
 void InstanceController::applyRecommendation() {
-    config_.preset = recommendation_.preset;
-    config_.cpu_cores = recommendation_.allocation.vcpus;
-    config_.ram_mb = recommendation_.allocation.ram_mb;
-    config_.width = recommendation_.allocation.width;
-    config_.height = recommendation_.allocation.height;
-    config_.dpi = recommendation_.allocation.dpi;
-    config_.fps_target = recommendation_.allocation.fps_target;
+    const bool changed = apply_allocation(recommendation_.preset, recommendation_.allocation);
+    set_status(changed ? QStringLiteral("Applied the recommended profile. Save to keep it.")
+                       : QStringLiteral("The recommended profile is already applied."));
+}
+
+void InstanceController::applyPreset(const QString& preset) {
+    const auto parsed = veldroid::core::performance_preset_from_string(preset.toStdString());
+    if (!parsed || *parsed == veldroid::core::PerformancePreset::Custom) {
+        set_status(QStringLiteral("Unknown preset: ") + preset);
+        return;
+    }
+
+    const auto allocation = veldroid::core::allocation_for_preset(*parsed, hardware_);
+    if (!allocation) {
+        set_status(QStringLiteral("That preset has no fixed allocation."));
+        return;
+    }
+
+    const bool changed = apply_allocation(*parsed, *allocation);
+    set_status(changed ? QStringLiteral("Applied the ") + preset_label(*parsed) +
+                             QStringLiteral(" profile. Save to keep it.")
+                       : QStringLiteral("The ") + preset_label(*parsed) +
+                             QStringLiteral(" profile is already applied."));
+}
+
+bool InstanceController::apply_allocation(
+    veldroid::core::PerformancePreset preset,
+    const veldroid::core::ResourceAllocation& allocation) {
+    const bool changed =
+        config_.preset != preset || config_.cpu_cores != allocation.vcpus ||
+        config_.ram_mb != allocation.ram_mb || config_.width != allocation.width ||
+        config_.height != allocation.height || config_.dpi != allocation.dpi ||
+        config_.fps_target != allocation.fps_target;
+
+    config_.preset = preset;
+    config_.cpu_cores = allocation.vcpus;
+    config_.ram_mb = allocation.ram_mb;
+    config_.width = allocation.width;
+    config_.height = allocation.height;
+    config_.dpi = allocation.dpi;
+    config_.fps_target = allocation.fps_target;
+
+    if (!changed) {
+        return false;
+    }
 
     emit presetChanged();
     emit vcpusChanged();
@@ -238,7 +276,7 @@ void InstanceController::applyRecommendation() {
     emit fpsTargetChanged();
     set_dirty(true);
     refresh_warnings();
-    set_status(QStringLiteral("Applied the recommended profile. Save to keep it."));
+    return true;
 }
 
 void InstanceController::seed_from_recommendation() {

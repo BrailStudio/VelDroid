@@ -37,3 +37,49 @@ jobs:
 
       - name: Build
         run: cmake --build build-qt --config Release --parallel
+
+      # A successful compile says nothing about the QML. Start the shell against
+      # the offscreen platform and fail when it does not stay up or when Qt
+      # reports a QML problem while every page is instantiated.
+      - name: Smoke-test the shell
+        shell: pwsh
+        run: |
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:QT_PLUGIN_PATH = Join-Path $env:QT_ROOT_DIR "plugins"
+          $env:QML2_IMPORT_PATH = Join-Path $env:QT_ROOT_DIR "qml"
+
+          $exe = Get-ChildItem build-qt -Recurse -Filter veldroid_desktop.exe |
+                 Select-Object -First 1 -ExpandProperty FullName
+          if (-not $exe) {
+              throw "veldroid_desktop.exe was not built."
+          }
+          Write-Host "Starting $exe"
+
+          $outFile = New-TemporaryFile
+          $errFile = New-TemporaryFile
+          $process = Start-Process -FilePath $exe -PassThru `
+              -RedirectStandardOutput $outFile.FullName `
+              -RedirectStandardError $errFile.FullName
+          Start-Sleep -Seconds 12
+
+          $exited = $process.HasExited
+          $exitCode = $process.ExitCode
+          if (-not $exited) {
+              $process.Kill()
+          }
+
+          Write-Host "----- stdout -----"
+          Get-Content $outFile.FullName
+          Write-Host "----- stderr -----"
+          Get-Content $errFile.FullName
+
+          if ($exited) {
+              throw "The shell exited with code $exitCode while loading; it should stay open."
+          }
+
+          $problems = Get-Content $errFile.FullName |
+              Select-String -Pattern "error|failed|unavailable|not a type"
+          if ($problems) {
+              throw "QML reported problems: $($problems -join '; ')"
+          }
+

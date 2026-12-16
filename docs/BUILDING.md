@@ -51,6 +51,16 @@ cmake --build --preset desktop
 Qt 6 is available under LGPLv3/GPLv3/commercial terms. Anyone distributing a
 VelDroid build with Qt must satisfy those terms; see `docs/LICENSING.md`.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` builds and tests the libraries on Windows and Linux.
+`.github/workflows/desktop-shell.yml` builds the Qt shell and then starts it
+against the `offscreen` platform plugin, failing the run if it exits early or if
+Qt reports a QML problem while all five pages are instantiated. That smoke test
+proves the QML parses, resolves its types and binds at startup; it does not click
+through the UI or exercise the file pickers, so a runtime bug behind a button
+still gets past it.
+
 ## Presets
 
 | Preset | Build type | Tests | Desktop | Warnings as errors |

@@ -239,3 +239,9 @@ data-loss defects.
     saved, offers Save, and reports the controller's status. The first-run
     download and location picker are still Milestone 2/M5; nothing else is
     written and the guest still does not boot.
+26. ~~Make CI exercise the QML instead of only compiling it~~ — the desktop
+    workflow now starts `veldroid_desktop.exe` against the `offscreen` plugin
+    for twelve seconds and fails when it exits early or when Qt logs a QML
+    error, so a broken page fails the run instead of shipping green. It proves
+    the QML parses, resolves its types and binds while every page is
+    instantiated; it does not click anything.

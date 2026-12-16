@@ -55,7 +55,17 @@ claim that every component exists.
 | `veldroid_gaming` | Keymap schema, validation, conflicts, input state, game library records (built from `veldroid_packages` inspection) | yes |
 | `veldroid_protocol` | Guest control-channel framing, envelopes, payload validation | yes |
 | `veldroid_packages` | ZIP reading and decompression, APK ABI inspection, binary manifest and `resources.arsc` string parsing | yes |
-| `apps/desktop` | Qt Quick shell | manual |
+| `apps/desktop` | Qt Quick shell; My Games and Settings read and write the real stores | manual |
+
+### Interim store ownership
+
+The desktop shell currently links the stores directly and is their only writer.
+This is a deliberate, temporary exception to boundary 1: the desktop process
+hosts what the service will own, so there is still exactly one writer and the
+stores keep their OS locks. `LibraryController` and `InstanceController` are the
+only callers. When the service process and its IPC channel exist, they become
+clients of it and store ownership moves behind the boundary; the UI code does not
+change shape, only its transport does.
 
 ## Launch sequence (target)
 

@@ -42,6 +42,11 @@ public:
     [[nodiscard]] double fps() const;
     [[nodiscard]] QString fpsLabel() const;
 
+    /// The probed host and the advisor result, shared with the other
+    /// controllers so the shell probes the machine once.
+    [[nodiscard]] const veldroid::core::HardwareInfo& hardwareInfo() const;
+    [[nodiscard]] const veldroid::core::Recommendation& recommendationModel() const;
+
     /// Call once for every frame the emulator actually presented. Nothing calls
     /// this until the graphics bridge exists, so the overlay stays "FPS --".
     Q_INVOKABLE void recordFrame();

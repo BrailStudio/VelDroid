@@ -43,7 +43,9 @@ struct KeymapLoadResult {
 ///
 /// Like the other stores, only the service should own one; files are written
 /// through `core::write_file_atomically()`, so a failed save leaves the previous
-/// profile intact. Not thread-safe; callers serialise access.
+/// profile intact. Until the IPC service exists, the single desktop process
+/// hosts the store and is its only writer (docs/ARCHITECTURE.md). Not
+/// thread-safe; callers serialise access.
 class KeymapStore {
 public:
     /// Creates `root` if needed and takes the writer lock. Returns nullptr and

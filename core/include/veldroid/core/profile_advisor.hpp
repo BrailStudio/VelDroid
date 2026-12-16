@@ -35,6 +35,16 @@ struct Recommendation {
 [[nodiscard]] ValidationReport validate_allocation(const HardwareInfo& info,
                                                    const ResourceAllocation& allocation);
 
+/// Largest guest RAM allocation that still leaves Windows headroom, in MB.
+/// The Settings page uses this as the slider ceiling, so the UI cannot offer a
+/// value `validate_allocation` would reject. Unknown memory yields the
+/// conservative 2 GB reserve.
+[[nodiscard]] int safe_ram_limit_mb(const HardwareInfo& info);
+
+/// Largest virtual CPU count that leaves at least one logical processor for
+/// Windows. Unknown CPU information yields 1.
+[[nodiscard]] int safe_vcpu_limit(const HardwareInfo& info);
+
 /// True when a warning-level finding exists (e.g. allocation is legal but tight).
 [[nodiscard]] bool leaks_host_headroom(const HardwareInfo& info,
                                        const ResourceAllocation& allocation);

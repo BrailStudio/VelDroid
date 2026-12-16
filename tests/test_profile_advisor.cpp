@@ -9,6 +9,8 @@ using veldroid::core::PerformancePreset;
 using veldroid::core::ResourceAllocation;
 using veldroid::core::leaks_host_headroom;
 using veldroid::core::recommend;
+using veldroid::core::safe_ram_limit_mb;
+using veldroid::core::safe_vcpu_limit;
 using veldroid::core::validate_allocation;
 
 namespace {
@@ -111,4 +113,34 @@ TEST(ProfileAdvisor, HeadroomCheckMatchesReserve) {
     const auto info = host(16, 8, GpuVendor::Nvidia);
     EXPECT_TRUE(leaks_host_headroom(info, ResourceAllocation{4, 15000, 1920, 1080, 320, 60}));
     EXPECT_FALSE(leaks_host_headroom(info, ResourceAllocation{4, 4096, 1920, 1080, 320, 60}));
+}
+
+TEST(ProfileAdvisor, SafeLimitsMatchTheHostBudget) {
+    const auto info = host(8, 8, GpuVendor::Intel);
+
+    EXPECT_EQ(safe_ram_limit_mb(info), 4096);
+    EXPECT_EQ(safe_vcpu_limit(info), 7);
+}
+
+TEST(ProfileAdvisor, SafeLimitsCapGuestRamAtEightGigabytes) {
+    const auto info = host(32, 16, GpuVendor::Nvidia);
+
+    EXPECT_EQ(safe_ram_limit_mb(info), 8192);
+    EXPECT_EQ(safe_vcpu_limit(info), 15);
+}
+
+TEST(ProfileAdvisor, SafeLimitsOnUnknownHostStayConservative) {
+    const HardwareInfo unknown;
+
+    EXPECT_EQ(safe_ram_limit_mb(unknown), 2048);
+    EXPECT_EQ(safe_vcpu_limit(unknown), 1);
+}
+
+TEST(ProfileAdvisor, SafeLimitsNeverOfferAnUnsafeAllocation) {
+    const auto info = host(16, 8, GpuVendor::Nvidia);
+    const ResourceAllocation at_ceiling{safe_vcpu_limit(info), safe_ram_limit_mb(info), 1920, 1080, 320, 60};
+
+    const auto report = validate_allocation(info, at_ceiling);
+    EXPECT_TRUE(report.ok());
+    EXPECT_FALSE(leaks_host_headroom(info, at_ceiling));
 }

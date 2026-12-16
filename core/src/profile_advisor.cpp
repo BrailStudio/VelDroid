@@ -178,6 +178,18 @@ ValidationReport validate_allocation(const HardwareInfo& info, const ResourceAll
     return report;
 }
 
+int safe_ram_limit_mb(const HardwareInfo& info) {
+    return static_cast<int>(host_safe_ram_mb(info.memory));
+}
+
+int safe_vcpu_limit(const HardwareInfo& info) {
+    if (info.cpu.logical_cores == 0) {
+        return 1;
+    }
+    const int logical = static_cast<int>(info.cpu.logical_cores);
+    return std::max(1, std::min(logical - 1, 64));
+}
+
 bool leaks_host_headroom(const HardwareInfo& info, const ResourceAllocation& allocation) {
     const std::uint64_t total_mb = total_host_mb(info.memory);
     if (total_mb == 0) {

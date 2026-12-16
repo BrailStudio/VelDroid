@@ -36,6 +36,8 @@ struct ConfigLoadResult {
 /// The lock is an OS advisory lock, not a stale file marker, so a crashed
 /// process releases it automatically. Only the service should own a store; UI
 /// processes go through the service instead of writing configuration directly.
+/// Until the IPC service exists, the single desktop process hosts the store and
+/// is its only writer (docs/ARCHITECTURE.md).
 ///
 /// Not thread-safe. Callers serialise access, which the lock already assumes.
 class InstanceConfigStore {

@@ -125,6 +125,14 @@ QString AppController::fpsLabel() const {
     return QStringLiteral("FPS %1").arg(QString::number(fps_sample_.fps, 'f', 0));
 }
 
+const veldroid::core::HardwareInfo& AppController::hardwareInfo() const {
+    return hardware_;
+}
+
+const veldroid::core::Recommendation& AppController::recommendationModel() const {
+    return recommendation_;
+}
+
 void AppController::recordFrame() {
     fps_meter_.record_frame(elapsed_ms());
 }

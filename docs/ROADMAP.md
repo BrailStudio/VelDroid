@@ -198,3 +198,13 @@ data-loss defects.
     badges and a Remove that deletes the record only. Inspection still runs
     synchronously on the UI thread, there is no install transport, and nothing
     has been exercised against a real APK or a booted guest yet.
+21. ~~Persist the instance from Settings~~ — `InstanceController` owns the
+    `InstanceConfigStore`, seeds a first instance from `recommend()` when no file
+    exists, loads an existing one and writes atomically on Save. Settings edits
+    vCPUs, RAM, FPS and audio; a manual performance edit moves the preset to
+    Custom, "Recommended" restores the advisor's allocation, validation warnings
+    are listed, and saving is disabled when the file is invalid, written by a
+    newer build or the store cannot open. `safe_ram_limit_mb()` and
+    `safe_vcpu_limit()` were added to the advisor so the controls cannot offer an
+    allocation `validate_allocation()` would reject. No launch reads the saved
+    configuration yet, and the UI path has not been exercised by hand.

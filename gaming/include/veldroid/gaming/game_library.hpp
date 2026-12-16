@@ -111,9 +111,11 @@ struct LibraryListing {
 /// Owns one directory of `<package_id>.json` game library records and an
 /// exclusive writer lock on it.
 ///
-/// Like `InstanceConfigStore`, only the service should own a store. Files are
-/// written through `core::write_file_atomically()`, so a crashed save leaves the
-/// previous entry intact. Not thread-safe; callers serialise access.
+/// Like `InstanceConfigStore`, only the service should own a store; until the
+/// IPC service exists, the single desktop process hosts it and is its only
+/// writer (docs/ARCHITECTURE.md). Files are written through
+/// `core::write_file_atomically()`, so a crashed save leaves the previous entry
+/// intact. Not thread-safe; callers serialise access.
 class GameLibraryStore {
 public:
     /// Creates `directory` if needed and takes the writer lock. Returns nullptr

@@ -1,4 +1,5 @@
 #include "app_controller.hpp"
+#include "instance_controller.hpp"
 #include "library_controller.hpp"
 
 #include <QGuiApplication>
@@ -15,10 +16,12 @@ int main(int argc, char* argv[]) {
     QQuickStyle::setStyle(QStringLiteral("Basic"));
 
     AppController controller;
+    InstanceController instance(controller.hardwareInfo(), controller.recommendationModel());
     LibraryController library;
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("App"), &controller);
+    engine.rootContext()->setContextProperty(QStringLiteral("Instance"), &instance);
     engine.rootContext()->setContextProperty(QStringLiteral("Library"), &library);
     engine.loadFromModule("VelDroid", "Main");
 

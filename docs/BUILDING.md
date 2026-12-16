@@ -56,10 +56,21 @@ VelDroid build with Qt must satisfy those terms; see `docs/LICENSING.md`.
 `.github/workflows/ci.yml` builds and tests the libraries on Windows and Linux.
 `.github/workflows/desktop-shell.yml` builds the Qt shell and then starts it
 against the `offscreen` platform plugin, failing the run if it exits early or if
-Qt reports a QML problem while all five pages are instantiated. That smoke test
+Qt reports a QML problem while the main window is instantiated. That smoke test
 proves the QML parses, resolves its types and binds at startup; it does not click
 through the UI or exercise the file pickers, so a runtime bug behind a button
 still gets past it.
+
+The test first ran green on `5da5cde` (Desktop shell run #14). Getting there
+exposed two build-configuration faults that compiling alone could not show: the
+QML module was not placed under `:/qt/qml/` because `qt_standard_project_setup()`
+was called without `REQUIRES 6.5` (QTP0001), and the files under `qml/`,
+`pages/` and `components/` kept their subdirectory in the resource path, so
+`loadFromModule("VelDroid", "Main")` could not find `Main`. The device now enables
+QTP0001 and aliases every QML file to the module root. The step forces Qt's
+diagnostics onto stderr (`QT_FORCE_STDERR_LOGGING`) because a `WIN32_EXECUTABLE`
+has no console, and repeats its failure reason as a workflow annotation since
+the raw logs are only readable when signed in.
 
 ## Presets
 

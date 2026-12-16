@@ -243,5 +243,8 @@ data-loss defects.
     workflow now starts `veldroid_desktop.exe` against the `offscreen` plugin
     for twelve seconds and fails when it exits early or when Qt logs a QML
     error, so a broken page fails the run instead of shipping green. It proves
-    the QML parses, resolves its types and binds while every page is
-    instantiated; it does not click anything.
+    the QML parses, resolves its types and binds at startup; it does not click
+    anything. Green since `5da5cde` (Desktop shell run #14). The failing first
+    runs caught two real runtime faults: missing `REQUIRES 6.5` left QTP0001 old
+    so the module was not under `:/qt/qml/`, and nested QML files were not at the
+    module root, so `loadFromModule` could not find `Main`.

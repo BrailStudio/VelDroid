@@ -226,3 +226,10 @@ data-loss defects.
     listed with their severity, and Save is disabled while an error remains. The
     page edits a practice profile because no launch flow names the running game
     yet; nothing here has been run by hand.
+24. ~~Take the placeholders off the Home page~~ — the instance card shows the
+    saved allocation, preset, unsaved state and, for a fresh install, the path
+    that Save will create; the "Recent games" placeholder became a Library card
+    that lists the first four records with their compatibility and states the
+    empty/locked cases. Both read the same controllers as their own pages, so the
+    home screen cannot disagree with them. Booting is still absent, and the badge
+    still says so.

@@ -68,12 +68,28 @@ Item {
                     }
 
                     Text {
-                        text: "Not created yet. The Android image and QEMU launch path arrive with Milestone 1."
-                        color: Theme.textSecondary
+                        Layout.fillWidth: true
+                        text: Instance.writable
+                              ? Instance.vcpus + " vCPUs · " + Instance.ramMb + " MB RAM · "
+                                + Instance.fpsTarget + " FPS target · " + Instance.presetLabel
+                                + (Instance.dirty ? " · unsaved changes" : "")
+                              : Instance.status
+                        color: Instance.writable ? Theme.textSecondary : Theme.danger
                         font.pixelSize: 12
                         font.family: Theme.fontFamily
                         wrapMode: Text.WordWrap
+                    }
+
+                    Text {
                         Layout.fillWidth: true
+                        text: Instance.loadState === "new"
+                              ? "Configuration only; saving creates " + Instance.configPath
+                                + ". Booting needs the QEMU build and a guest image (Milestone 1)."
+                              : "Configuration only. Booting needs the QEMU build and a guest image (Milestone 1)."
+                        color: Theme.textMuted
+                        font.pixelSize: 11
+                        font.family: Theme.fontFamily
+                        wrapMode: Text.WordWrap
                     }
                 }
 
@@ -137,39 +153,92 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            Text {
-                text: "Recent games"
-                color: Theme.textPrimary
-                font.pixelSize: 15
-                font.weight: Font.DemiBold
-                font.family: Theme.fontFamily
+            RowLayout {
+                Layout.fillWidth: true
+
+                Text {
+                    text: "Library"
+                    color: Theme.textPrimary
+                    font.pixelSize: 15
+                    font.weight: Font.DemiBold
+                    font.family: Theme.fontFamily
+                    Layout.fillWidth: true
+                }
+
+                Text {
+                    text: Library.games.length === 1
+                          ? "1 record"
+                          : Library.games.length + " records"
+                    color: Theme.textMuted
+                    font.pixelSize: 11
+                    font.family: Theme.fontFamily
+                }
             }
 
-            Item {
-                Layout.fillHeight: true
+            ColumnLayout {
                 Layout.fillWidth: true
-                implicitHeight: 120
+                Layout.fillHeight: true
+                spacing: 6
 
-                ColumnLayout {
-                    anchors.centerIn: parent
-                    spacing: 6
+                Repeater {
+                    model: Library.games.slice(0, 4)
 
-                    Text {
-                        text: "No games yet"
-                        color: Theme.textSecondary
-                        font.pixelSize: 14
-                        font.family: Theme.fontFamily
-                        horizontalAlignment: Text.AlignHCenter
-                        Layout.alignment: Qt.AlignHCenter
+                    delegate: RowLayout {
+                        id: recentRow
+
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        spacing: 10
+
+                        Text {
+                            text: recentRow.modelData.name.length > 0
+                                  ? recentRow.modelData.name
+                                  : recentRow.modelData.packageId
+                            color: Theme.textPrimary
+                            font.pixelSize: 12
+                            font.family: Theme.fontFamily
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            text: recentRow.modelData.compatibilityLabel
+                            color: recentRow.modelData.compatibility === "tested"
+                                   ? Theme.success
+                                   : (recentRow.modelData.compatibility === "incompatible"
+                                      ? Theme.danger
+                                      : Theme.warning)
+                            font.pixelSize: 11
+                            font.family: Theme.fontFamily
+                        }
                     }
+                }
 
-                    Text {
-                        text: "APK installation is implemented in Milestone 2/5."
-                        color: Theme.textMuted
-                        font.pixelSize: 12
-                        font.family: Theme.fontFamily
-                        Layout.alignment: Qt.AlignHCenter
-                    }
+                Text {
+                    Layout.fillWidth: true
+                    visible: Library.games.length === 0
+                    text: Library.available
+                          ? "No games yet. Add an APK in My Games; only its metadata is recorded."
+                          : "The game library could not be opened: " + Library.unavailableReason
+                    color: Theme.textSecondary
+                    font.pixelSize: 12
+                    font.family: Theme.fontFamily
+                    wrapMode: Text.WordWrap
+                }
+
+                Item {
+                    Layout.fillHeight: true
+                    Layout.fillWidth: true
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: "Nothing is installed or booted here yet. Compatibility stays Unverified until a test on listed hardware says otherwise."
+                    color: Theme.textMuted
+                    font.pixelSize: 11
+                    font.family: Theme.fontFamily
+                    wrapMode: Text.WordWrap
                 }
             }
         }

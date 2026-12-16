@@ -1,22 +1,14 @@
 #include "instance_controller.hpp"
 
-#include <QDir>
-#include <QStandardPaths>
+#include "desktop_paths.hpp"
 
-#include <filesystem>
+#include <QDir>
+
 #include <string>
 
 namespace {
 
 constexpr const char* kInstanceId = "main";
-
-std::filesystem::path to_filesystem_path(const QString& local_path) {
-#if defined(_WIN32)
-    return std::filesystem::path(local_path.toStdWString());
-#else
-    return std::filesystem::path(local_path.toStdString());
-#endif
-}
 
 QString preset_label(veldroid::core::PerformancePreset preset) {
     using veldroid::core::PerformancePreset;
@@ -46,14 +38,14 @@ InstanceController::InstanceController(const veldroid::core::HardwareInfo& hardw
     : QObject(parent), hardware_(hardware), recommendation_(recommendation) {
     seed_from_recommendation();
 
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    const QDir root(base.isEmpty() ? QDir::homePath() : base);
+    const QDir root(veldroid::desktop::app_data_root());
     const QString directory = root.filePath(QStringLiteral("instances"));
     config_path_ = QDir(directory).filePath(QString::fromLatin1(kInstanceId) +
                                             QStringLiteral(".json"));
 
     std::string error;
-    store_ = veldroid::core::InstanceConfigStore::open(to_filesystem_path(directory), error);
+    store_ = veldroid::core::InstanceConfigStore::open(
+        veldroid::desktop::to_filesystem_path(directory), error);
     if (!store_) {
         load_state_ = QStringLiteral("unavailable");
         writable_ = false;

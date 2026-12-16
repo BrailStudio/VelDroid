@@ -215,3 +215,14 @@ data-loss defects.
     Custom profile and marks it dirty, leaving the write to Save. `Custom` has no
     fixed allocation and is refused as a preset. Unit tested in the advisor; the
     page itself is only compile-checked.
+23. ~~Wire the Keymapping page to the editor and store~~ — `KeymapController`
+    loads `<AppData>\VelDroid\<app>\Keymaps\com.veldroid.practice\default.json`
+    into a `KeymapEditor`, falling back to `default_fps_layout()` when the file
+    does not exist. Dragging moves a control, the size slider resizes it, the
+    chips add controls, and a binding is captured from the next key press through
+    the documented key names. Undo/redo/reset/save all go through the editor and
+    the store writes atomically; a profile that is invalid or from a newer build
+    disables editing and is left untouched. Conflicts and validation findings are
+    listed with their severity, and Save is disabled while an error remains. The
+    page edits a practice profile because no launch flow names the running game
+    yet; nothing here has been run by hand.

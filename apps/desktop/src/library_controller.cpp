@@ -1,11 +1,11 @@
 #include "library_controller.hpp"
 
+#include "desktop_paths.hpp"
+
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
-#include <QStandardPaths>
 
-#include <filesystem>
 #include <string>
 #include <utility>
 
@@ -35,16 +35,6 @@ QString display_name_of(const veldroid::gaming::GameLibraryEntry& entry) {
     return QString::fromStdString(entry.package_id);
 }
 
-/// UTF-16 on Windows so a non-ASCII user name survives the conversion; UTF-8
-/// elsewhere.
-std::filesystem::path to_filesystem_path(const QString& local_path) {
-#if defined(_WIN32)
-    return std::filesystem::path(local_path.toStdWString());
-#else
-    return std::filesystem::path(local_path.toStdString());
-#endif
-}
-
 QString iso_now_utc() {
     return QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
 }
@@ -52,12 +42,12 @@ QString iso_now_utc() {
 } // namespace
 
 LibraryController::LibraryController(QObject* parent) : QObject(parent) {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    const QDir root(base.isEmpty() ? QDir::homePath() : base);
+    const QDir root(veldroid::desktop::app_data_root());
     library_path_ = root.filePath(QStringLiteral("GameProfiles"));
 
     std::string error;
-    store_ = veldroid::gaming::GameLibraryStore::open(to_filesystem_path(library_path_), error);
+    store_ = veldroid::gaming::GameLibraryStore::open(
+        veldroid::desktop::to_filesystem_path(library_path_), error);
     if (!store_) {
         unavailable_reason_ = QString::fromStdString(error);
     }
@@ -165,7 +155,8 @@ QVariantMap LibraryController::addApk(const QUrl& file) {
     }
 
     const auto added = veldroid::gaming::add_apk_to_library(
-        *store_, to_filesystem_path(local_path), iso_now_utc().toStdString());
+        *store_, veldroid::desktop::to_filesystem_path(local_path),
+        iso_now_utc().toStdString());
 
     QStringList warnings;
     for (const auto& warning : added.warnings) {

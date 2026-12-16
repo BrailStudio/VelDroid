@@ -37,7 +37,7 @@ stack, input system and Android guest can evolve independently.
 | `graphics`: renderer catalog/selection with honest labels, presented-frame FPS meter | Implemented, unit tested |
 | `gaming`: keymap model, import/export, validation, input state tracker, focus-safe capture policy | Implemented, unit tested |
 | `protocol`: guest control-channel framing, message validation and boot-session state machine | Implemented, unit tested |
-| `apps/desktop`: Qt 6 Quick shell, dark theme, five pages; My Games reads the real library, Settings persists the instance | Scaffolded |
+| `apps/desktop`: Qt 6 Quick shell, dark theme, five pages; My Games reads the real library, Settings persists the instance, Keymapping edits and saves a profile | Scaffolded |
 | `tools/benchmark`: validated, comparable benchmark records | Implemented, unit tested |
 | Android guest image | Documented plan, not built |
 | QEMU boot, WHPX, renderer bridge | Milestone 1 work |

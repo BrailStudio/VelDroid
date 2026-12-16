@@ -114,6 +114,22 @@ profile intact.
   so an uninstalled game does not linger in listings. Removing a missing profile
   is not an error.
 
+## Desktop editor
+
+The desktop shell edits one draft through `KeymapEditor`; it never writes a
+geometry value itself, so clamping, conflict output and undo history are the
+editor's.
+
+- Until a launch flow can name the running game, the page edits the practice
+  profile `Keymaps\com.veldroid.practice\default.json`. A missing file starts
+  from `default_fps_layout()` and is created on the first Save.
+- A key press is mapped to the names above (single characters, `F1`-`F24`,
+  arrows, numpad, mouse buttons). An unnamed key clears the binding.
+- Save is disabled while `validate()` reports an error. Warnings, including
+  duplicate-key conflicts, are listed but do not block the write.
+- An invalid profile, or one written by a newer build, disables editing and is
+  left untouched.
+
 ## Test fixtures
 
 `tests/test_keymap_profile.cpp` contains the PRD example verbatim and asserts

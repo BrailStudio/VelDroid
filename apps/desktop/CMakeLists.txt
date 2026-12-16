@@ -11,8 +11,11 @@ qt_add_executable(
     src/main.cpp
     src/app_controller.cpp
     src/app_controller.hpp
+    src/desktop_paths.hpp
     src/instance_controller.cpp
     src/instance_controller.hpp
+    src/keymap_controller.cpp
+    src/keymap_controller.hpp
     src/library_controller.cpp
     src/library_controller.hpp
 )

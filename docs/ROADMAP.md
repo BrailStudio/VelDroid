@@ -189,3 +189,12 @@ data-loss defects.
     `inspect_apk_file()` now uses the reader for recorded label and
     `versionName` references (64 MiB cap); unresolved references stay empty and
     add a warning. Split part manifests are still not read.
+20. ~~Bind My Games to the library store~~ — `LibraryController` owns one
+    `GameLibraryStore` under the app data directory, lists records, adds a local
+    APK through `add_apk_to_library()` and removes records. Inspection warnings,
+    skipped/corrupt records and a locked or unusable directory are surfaced on
+    the page instead of hidden; adding stays disabled when the store cannot
+    open. The page has a real Add APK file picker, per-record compatibility
+    badges and a Remove that deletes the record only. Inspection still runs
+    synchronously on the UI thread, there is no install transport, and nothing
+    has been exercised against a real APK or a booted guest yet.

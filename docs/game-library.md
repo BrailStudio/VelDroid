@@ -109,14 +109,39 @@ size, runs `inspect_apk_file()`, converts the result and saves the record. It
 returns the inspection warnings even on failure and leaves the library unchanged
 when any step fails. The source path is stored as UTF-8.
 
+## Desktop integration
+
+`apps/desktop/src/library_controller.cpp` binds the store to the My Games page.
+It owns one `GameLibraryStore` under
+`%APPDATA%\VelDroid\VelDroid\GameProfiles`, re-reads every record after a change
+and turns each entry into a flat map for QML (`packageId`, `name`,
+`versionName`, `abi`, `hasNativeCode`, `compatibility` and a display label).
+
+- `addApk(url)` inspects a local APK through `add_apk_to_library()` and returns a
+  map with `ok`, `error`, `warnings` and, on success, `name`/`packageId`, so a
+  refusal is explained rather than swallowed. The button says "Add APK", not
+  "Install", for the reason above.
+- `removeGame(packageId)` deletes the record only. The APK and any guest package
+  are untouched.
+- A record that cannot be read is listed under "These records were skipped" and
+  does not hide the other entries.
+- If the library directory cannot be opened or is locked by another process, the
+  page says so and disables adding instead of pretending the library is empty.
+
+Inspection runs synchronously on the UI thread, so a very large APK briefly
+freezes the window. That is a known limit of this increment and not a claim that
+adding is fast.
+
 ## Limits
 
+- No install transport, progress, cancellation or rollback. The page writes a
+  record; it does not install, launch or delete an APK.
+- No worker thread: inspection blocks the UI while it runs.
 - No signature verification and no real-APK corpus. Inspection resolves manifest
   `@string/...` references only when `resources.arsc` contains a usable
   `TYPE_STRING` entry; otherwise the field stays empty and a warning is recorded.
   The fields otherwise come from `inspect_apk_file()` with the same gaps
   described in `docs/apk-install.md`.
-- No install transport, progress, cancellation or rollback.
-- No UI: `MyGamesPage.qml` still renders placeholder rows.
-- No clock and no file locking beyond the writer lock; callers serialise access.
+- No clock in the library layer: the controller supplies the ISO-8601 timestamp.
+- No file locking beyond the writer lock; callers serialise access.
 - Duplicate package ids cannot occur because the file name is the package id.

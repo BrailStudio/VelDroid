@@ -11,6 +11,8 @@ qt_add_executable(
     src/main.cpp
     src/app_controller.cpp
     src/app_controller.hpp
+    src/library_controller.cpp
+    src/library_controller.hpp
 )
 
 qt_add_qml_module(

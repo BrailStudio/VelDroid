@@ -2,7 +2,9 @@ cmake_minimum_required(VERSION 3.24)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Quick QuickControls2)
 
-qt_standard_project_setup()
+# REQUIRES 6.5 enables QTP0001: QML module resources go under :/qt/qml/, the
+# engine's default import path. Without it loadFromModule cannot see "VelDroid".
+qt_standard_project_setup(REQUIRES 6.5)
 
 # qt_add_qml_module keeps the source subdirectory in the resource path unless
 # an alias is given. Putting every QML file at the module root makes them

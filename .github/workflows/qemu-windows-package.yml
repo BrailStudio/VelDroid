@@ -1,0 +1,191 @@
+name: QEMU Windows package probe
+
+# Manual only. Source builds of QEMU on a hosted Windows runner exceeded the
+# three-hour job limit before producing usable logs. This probe tests the
+# prebuilt MSYS2 package instead: whether it reports WHPX, SDL, DirectSound and
+# the devices the launch planner emits, and whether a self-contained copy of it
+# runs. It is a probe, not a release: publishing a binary still requires the
+# source offer and license files described in docs/QEMU-BUILD.md.
+#
+# Success means every capability check passed and the staged bundle is uploaded
+# as a short-lived artifact. Failure is still useful: the logs become the next
+# entry in the failure log in docs/QEMU-BUILD.md.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Test the MSYS2 QEMU package
+    runs-on: windows-2022
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the MSYS2 QEMU package
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: mingw-w64-ucrt-x86_64-qemu
+
+      - name: Record the package version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path C:\qpkg\logs | Out-Null
+          $bash = "C:\msys64\usr\bin\bash.exe"
+          & $bash -lc 'export PATH=/ucrt64/bin:/usr/bin:$PATH; pacman -Q mingw-w64-ucrt-x86_64-qemu | tee /c/qpkg/logs/package-version.txt; pacman -Qi mingw-w64-ucrt-x86_64-qemu > /c/qpkg/logs/package-info.txt'
+          if ($LASTEXITCODE -ne 0) { throw "Could not query the installed package" }
+          Get-Content C:\qpkg\logs\package-version.txt
+
+      - name: Stage a self-contained bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $bash = "C:\msys64\usr\bin\bash.exe"
+          $script = @'
+          set -euo pipefail
+          export PATH=/ucrt64/bin:/usr/bin:$PATH
+          rm -rf /c/qpkg/bundle
+          mkdir -p /c/qpkg/bundle/bin /c/qpkg/bundle/share
+          cp /ucrt64/bin/qemu-system-x86_64.exe /c/qpkg/bundle/bin/
+          ldd /ucrt64/bin/qemu-system-x86_64.exe |
+            awk '{print $3}' | grep '^/ucrt64/bin/' | sort -u |
+            while read -r dll; do cp -L "$dll" /c/qpkg/bundle/bin/; done
+          cp -r /ucrt64/share/qemu /c/qpkg/bundle/share/qemu
+          if [ -d /ucrt64/lib/qemu ]; then
+            mkdir -p /c/qpkg/bundle/lib
+            cp -r /ucrt64/lib/qemu /c/qpkg/bundle/lib/qemu
+          fi
+          if [ -d /ucrt64/share/licenses/qemu ]; then
+            cp -r /ucrt64/share/licenses/qemu /c/qpkg/bundle/share/licenses-qemu
+          fi
+          if [ -d /ucrt64/share/doc/qemu ]; then
+            cp -r /ucrt64/share/doc/qemu /c/qpkg/bundle/share/doc-qemu
+          fi
+          du -sh /c/qpkg/bundle
+          ls /c/qpkg/bundle/bin | wc -l
+          '@
+          & $bash -lc $script
+          if ($LASTEXITCODE -ne 0) { throw "Staging the bundle failed" }
+
+      - name: Verify the binary
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $false
+          $exe = "C:\qpkg\bundle\bin\qemu-system-x86_64.exe"
+          if (-not (Test-Path $exe)) { throw "qemu-system-x86_64.exe was not staged" }
+          New-Item -ItemType Directory -Force -Path C:\qpkg\logs | Out-Null
+          # Only the bundle's own bin directory is on PATH: a DLL that was not
+          # staged will make this fail instead of silently using MSYS2's copy.
+          $env:PATH = "C:\qpkg\bundle\bin;C:\Windows\System32;C:\Windows"
+
+          function Capture([string] $name, [string[]] $arguments) {
+              $out = "C:\qpkg\logs\$name.txt"
+              & $exe @arguments *> $out
+              return (Get-Content $out -Raw)
+          }
+
+          $failures = [System.Collections.Generic.List[string]]::new()
+
+          $version = Capture "version" @("--version")
+          Write-Output $version
+
+          $accel = Capture "accel" @("-accel", "help")
+          if ($accel -notmatch "(?im)^\s*whpx\s*$") {
+              $failures.Add("The package does not report WHPX in -accel help. A TCG-only binary is not the artifact this project ships.")
+          }
+
+          $devices = Capture "devices" @("-device", "help")
+          foreach ($name in "virtio-gpu-pci", "virtio-tablet-pci", "virtio-keyboard-pci", "virtio-net-pci", "intel-hda", "hda-duplex") {
+              if ($devices -notmatch [regex]::Escape($name)) {
+                  $failures.Add("Required device missing: $name")
+              }
+          }
+
+          $display = Capture "displays" @("-display", "help")
+          if ($display -notmatch "(?im)^\s*sdl\s*$") {
+              $failures.Add("-display sdl is not available; the launch planner would fail at runtime.")
+          }
+
+          $audio = Capture "audiodevs" @("-audiodev", "help")
+          if ($audio -notmatch "(?im)^\s*dsound\s*$") {
+              $failures.Add("-audiodev dsound is not available; audio-enabled instances would fail.")
+          }
+
+          $netdev = Capture "netdevs" @("-netdev", "help")
+          if ($netdev -notmatch "(?im)\buser\b") {
+              $failures.Add("-netdev user (slirp) is not available; user-mode networking would fail.")
+          }
+
+          Write-Output "----- accel -----"
+          Write-Output $accel
+          Write-Output "----- displays -----"
+          Write-Output $display
+          Write-Output "----- audiodevs -----"
+          Write-Output $audio
+
+          if ($failures.Count -gt 0) {
+              $failures | ForEach-Object { Write-Host "::error::$_" }
+              throw "Capability checks failed: $($failures -join '; ')"
+          }
+          Write-Output "All capability checks passed"
+
+      - name: Write provenance
+        if: success()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = "C:\qpkg\bundle\bin\qemu-system-x86_64.exe"
+          $exeHash = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLower()
+          $version = (Get-Content C:\qpkg\logs\package-version.txt -Raw).Trim()
+          $versionText = (Get-Content C:\qpkg\logs\version.txt -Raw).Trim()
+          $lines = @(
+            "# QEMU Windows package probe record",
+            "",
+            "Produced by the manual ``QEMU Windows package probe`` workflow from the",
+            "prebuilt MSYS2 package, not from a local source build. Not published as a",
+            "release artifact until the source offer and license files are attached.",
+            "",
+            "| Field | Value |",
+            "| --- | --- |",
+            "| MSYS2 package | $version |",
+            "| QEMU --version | $($versionText -replace '\r?\n', ' / ') |",
+            "| Package info | see package-info.txt |",
+            "| Binary SHA-256 | $exeHash |",
+            "| Runner | $env:ImageOS / $env:RUNNER_IMAGE |",
+            "| Patches | MSYS2 package build; see mingw-w64-qemu/PKGBUILD in msys2/MINGW-packages |",
+            "| Built by (package) | MSYS2 project |",
+            "| Probed by | GitHub Actions run $env:GITHUB_RUN_ID |",
+            "| Date (UTC) | $((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')) |"
+          )
+          $lines | Set-Content -Encoding utf8 C:\qpkg\logs\provenance.md
+          Get-ChildItem C:\qpkg\bundle -Recurse -File |
+            Get-FileHash -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $($_.Path)" } |
+            Set-Content -Encoding ascii C:\qpkg\logs\SHA256SUMS
+          Get-Content C:\qpkg\logs\provenance.md
+
+      - name: Upload the probe logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-package-logs-${{ github.run_id }}
+          path: C:\qpkg\logs
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload the staged bundle
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-windows-package-${{ github.run_id }}
+          path: C:\qpkg\bundle
+          if-no-files-found: error
+          retention-days: 14

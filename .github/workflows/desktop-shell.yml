@@ -48,6 +48,10 @@ jobs:
           $env:QT_QPA_PLATFORM = "offscreen"
           $env:QT_PLUGIN_PATH = Join-Path $env:QT_ROOT_DIR "plugins"
           $env:QML2_IMPORT_PATH = Join-Path $env:QT_ROOT_DIR "qml"
+          # A WIN32_EXECUTABLE has no console, so Qt sends its messages to the
+          # debugger instead of stderr. Force them onto the redirected stream.
+          $env:QT_FORCE_STDERR_LOGGING = "1"
+          $env:QT_ASSUME_STDERR_HAS_CONSOLE = "1"
 
           # Every failure is repeated as a workflow command so the reason shows up
           # as a public annotation; the raw logs need an authenticated session.
